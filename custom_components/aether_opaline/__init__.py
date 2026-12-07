@@ -1,8 +1,11 @@
-"""Aether Opaline: installs the HaCasa Glass theme and loads its gradient script.
+"""Aether Opaline: HaCasa Glass theme + animated gradient + the patched HaCasa dashboard.
 
-- copies themes/hacasa_glass.yaml into <config>/themes (the theme then shows up in the profile)
-- serves www/hacasa-bg-early.js and adds it to the frontend, like `extra_module_url` would
-The script guards against loading twice, so keeping your own extra_module_url entry is harmless.
+On setup it
+- copies themes/hacasa_glass.yaml into <config>/themes and reloads themes;
+- serves www/* under /aether_opaline/ and loads hacasa-bg-early.js on every page (like extra_module_url);
+- registers the dashboard scripts (patched hacasa-nova card, auto-room, energy charts, guest modal, tv nav)
+  as Lovelace resources, unless a resource with the same file name already exists (so an existing
+  /local/... install is left exactly as it is and nothing loads twice).
 """
 from __future__ import annotations
 
@@ -16,9 +19,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 DOMAIN = "aether_opaline"
+VERSION = "1.1.0"
 _LOGGER = logging.getLogger(__name__)
 _HERE = Path(__file__).parent
-_URL = "/aether_opaline/hacasa-bg-early.js"
+_BASE = "/aether_opaline"
+
+# (file, resource type): loaded in this order
+_RESOURCES = [
+    ("hacasa-nova.js", "module"),
+    ("hacasa-auto-room.js", "js"),
+    ("hcn-energy-chart.js", "js"),
+    ("hc-guest-mode-modal.js", "js"),
+    ("tvnav.js", "js"),
+]
 
 
 def _install_theme(hass: HomeAssistant) -> bool:
@@ -32,19 +45,44 @@ def _install_theme(hass: HomeAssistant) -> bool:
     return True
 
 
+async def _register_resources(hass: HomeAssistant) -> None:
+    """Add the dashboard scripts to Lovelace resources (storage mode only)."""
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
+
+        resources = hass.data[LOVELACE_DATA].resources
+        if not getattr(resources, "loaded", True):
+            await resources.async_load()
+            resources.loaded = True
+        existing = [str(i.get("url", "")).split("?")[0] for i in resources.async_items()]
+        for name, res_type in _RESOURCES:
+            if any(u.endswith("/" + name) for u in existing):
+                _LOGGER.debug("%s already registered, leaving it alone", name)
+                continue
+            await resources.async_create_item(
+                {"res_type": res_type, "url": f"{_BASE}/{name}?v={VERSION}"}
+            )
+    except Exception:  # noqa: BLE001  (YAML-mode resources or a changed HA API)
+        _LOGGER.warning(
+            "Could not register the dashboard resources automatically; add the files under %s/ "
+            "in Settings > Dashboards > Resources",
+            _BASE,
+            exc_info=True,
+        )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    files = sorted((_HERE / "www").glob("*.js"))
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(_URL, str(_HERE / "www" / "hacasa-bg-early.js"), False)]
+        [StaticPathConfig(f"{_BASE}/{f.name}", str(f), False) for f in files]
     )
-    add_extra_js_url(hass, f"{_URL}?v={_VERSION}")
+    add_extra_js_url(hass, f"{_BASE}/hacasa-bg-early.js?v={VERSION}")
     if await hass.async_add_executor_job(_install_theme, hass):
         if hass.services.has_service("frontend", "reload_themes"):
             await hass.services.async_call("frontend", "reload_themes", blocking=True)
+    await _register_resources(hass)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    return True  # the script URL and theme file stay until the next restart / manual removal
-
-
-_VERSION = "1.0.1"
+    return True  # URLs and resources stay until the next restart / manual removal
