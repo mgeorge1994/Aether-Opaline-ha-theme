@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aether Opaline",
+        "description": "Installs the HaCasa Glass theme and loads its animated gradient background. Afterwards pick the theme \"HaCasa Glass\" in your profile."
+      }
+    },
+    "abort": { "single_instance_allowed": "Already set up." }
+  }
+}
