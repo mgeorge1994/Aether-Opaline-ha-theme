@@ -1,0 +1,291 @@
+# HaCasa Glass: all of Home Assistant (sidebar, Settings, devices, dialogs, menus, dashboards)
+# as frosted glass over the moving HaCasa gradient. White text, Home Assistant blue / orange / red.
+#
+# How it works:
+# - `hacasa-glass: "1"` is a marker. www/hacasa-bg-early.js (frontend extra_module_url) sees it and
+#   1) draws the HaCasa gradient as a full-page layer behind all of HA,
+#   2) frosts the parts HA has no theme variable for (sidebar, Settings toolbars, menus, popovers,
+#      tooltips, toasts, table headers). Switch to another theme and both turn off.
+# - The page background is fully transparent: HA stacks several page layers, so any tint would add up.
+# - Every glass value is copied 1:1 from HaCasa (www/community/HaCasa/hacasa-nova.js):
+#     card     rgba(255,255,255,.10)  blur(16px) saturate(1.2)  border .14  radius 8px
+#     popup    rgba(255,255,255,.10)  blur(24px) saturate(1.3)  radius 10px, scrim rgba(20,20,20,.55) blur(8px)
+#     dropdown rgba(255,255,255,.14)  blur(24px) saturate(1.2)
+#     top bar  rgba(255,255,255,.10)  blur(20px) saturate(1.3)
+#     sidebar  = popup glass (rgba(255,255,255,.10) blur(24px) saturate(1.3))
+#   The hacasa-glass-* variables feed the injected styles in hacasa-bg-early.js, so changing any
+#   value here only needs Developer tools > Actions > frontend.reload_themes (no restart).
+HaCasa Glass:
+  hacasa-glass: "1"
+
+  # ---------- colours: Home Assistant blue / orange / red, white text ----------
+  primary-color: "#18bcf2"
+  dark-primary-color: "#009ac7"
+  light-primary-color: "#7bd4fb"
+  accent-color: "#ffaf00"
+  text-primary-color: "#111927"       # text on blue (white on blue is unreadable)
+  text-accent-color: "#111927"
+  mdc-theme-on-primary: "#111927"
+  mdc-theme-on-secondary: "#111927"
+  success-color: "#9fef00"
+  warning-color: "#ffaf00"
+  error-color: "#ff3e3e"
+  info-color: "#ffffff"
+
+  primary-text-color: "#ffffff"
+  secondary-text-color: "rgba(255, 255, 255, 0.78)"    # HaCasa --fg-2
+  disabled-text-color: "rgba(255, 255, 255, 0.38)"
+  mdc-theme-text-primary-on-background: "#ffffff"
+  mdc-theme-text-secondary-on-background: "rgba(255, 255, 255, 0.78)"
+  divider-color: "rgba(255, 255, 255, 0.14)"            # HaCasa --line
+  outline-color: "rgba(255, 255, 255, 0.14)"
+  scrollbar-thumb-color: "rgba(255, 255, 255, 0.25)"
+
+  # ---------- page: transparent, the gradient shows through ----------
+  primary-background-color: "transparent"
+  secondary-background-color: "rgba(255, 255, 255, 0.08)"
+  lovelace-background: "transparent"
+  clear-background-color: "transparent"
+  ha-panel-background: "transparent"
+
+  # ---------- cards (HaCasa .card) ----------
+  card-background-color: "rgba(255, 255, 255, 0.10)"
+  ha-card-background: "rgba(255, 255, 255, 0.10)"
+  ha-card-backdrop-filter: "blur(16px) saturate(1.2)"
+  ha-card-border-width: "1px"
+  ha-card-border-color: "rgba(255, 255, 255, 0.14)"
+  ha-card-border-radius: "8px"
+  ha-card-box-shadow: "0 1px 0 rgba(255,255,255,.08) inset, 0 12px 32px rgba(0,0,0,.18)"
+  data-table-background-color: "rgba(255, 255, 255, 0.10)"
+  table-row-background-color: "transparent"
+  table-row-alternative-background-color: "rgba(255, 255, 255, 0.04)"
+  markdown-code-background-color: "rgba(255, 255, 255, 0.08)"
+  code-editor-background-color: "rgba(20, 20, 24, 0.32)"
+  code-editor-gutter-color: "transparent"
+
+  # ---------- header bars (HaCasa top nav pill) ----------
+  app-header-background-color: "rgba(255, 255, 255, 0.10)"
+  app-header-backdrop-filter: "blur(20px) saturate(1.3)"
+  app-header-text-color: "#ffffff"
+  app-header-border-bottom: "1px solid rgba(255, 255, 255, 0.14)"
+  app-header-selection-bar-color: "#18bcf2"
+  app-header-edit-background-color: "rgba(44, 46, 50, 0.8)"
+  app-header-edit-text-color: "#ffffff"
+
+  # ---------- sidebar + notifications (HaCasa modal / .popup glass) ----------
+  sidebar-background-color: "rgba(255, 255, 255, 0.10)"
+  hacasa-glass-sidebar-filter: "blur(24px) saturate(1.3)"
+  sidebar-text-color: "rgba(255, 255, 255, 0.78)"
+  sidebar-icon-color: "rgba(255, 255, 255, 0.78)"
+  sidebar-selected-text-color: "#18bcf2"
+  sidebar-selected-icon-color: "#18bcf2"
+  sidebar-menu-button-text-color: "rgba(255, 255, 255, 0.78)"
+
+  # ---------- dialogs, more-info, bottom sheets (HaCasa .popup + .overlay) ----------
+  ha-dialog-surface-background: "rgba(255, 255, 255, 0.10)"
+  ha-dialog-surface-backdrop-filter: "blur(24px) saturate(1.3)"
+  ha-dialog-scrim-backdrop-filter: "blur(8px)"
+  mdc-dialog-scrim-color: "rgba(20, 20, 20, 0.55)"
+  dialog-box-shadow: "0 1px 0 rgba(255,255,255,.08) inset, 0 24px 60px rgba(0,0,0,.35)"
+  ha-dialog-border-radius: "10px"
+  ha-bottom-sheet-surface-background: "rgba(255, 255, 255, 0.10)"
+  ha-bottom-sheet-scrim-color: "rgba(20, 20, 20, 0.55)"
+  ha-bottom-sheet-handle-color: "rgba(255, 255, 255, 0.38)"
+  mdc-theme-surface: "rgba(255, 255, 255, 0.10)"
+
+  # ---------- menus, popovers, tooltips (HaCasa .dd / .pmenu) ----------
+  wa-color-surface-raised: "rgba(255, 255, 255, 0.14)"
+  wa-color-surface-border: "rgba(255, 255, 255, 0.14)"
+  wa-color-overlay-modal: "rgba(20, 20, 20, 0.55)"
+  wa-shadow-m: "0 14px 34px rgba(0,0,0,.25)"
+  wa-shadow-l: "0 1px 0 rgba(255,255,255,.08) inset, 0 24px 60px rgba(0,0,0,.35)"
+  ha-tooltip-background-color: "rgba(44, 46, 50, 0.8)"
+  ha-tooltip-text-color: "#ffffff"
+  ha-tooltip-box-shadow: "0 14px 34px rgba(0,0,0,.25)"
+  hacasa-glass-menu-filter: "blur(24px) saturate(1.2)"
+  hacasa-glass-toast-background: "rgba(255, 255, 255, 0.14)"
+  hacasa-glass-toast-filter: "blur(20px) saturate(1.3)"
+  hacasa-glass-sticky-background: "rgba(44, 46, 50, 0.6)"
+  hacasa-glass-sticky-filter: "blur(24px) saturate(1.3)"
+
+  # ---------- inputs ----------
+  input-fill-color: "rgba(255, 255, 255, 0.08)"
+  input-disabled-fill-color: "rgba(255, 255, 255, 0.04)"
+  input-ink-color: "#ffffff"
+  input-label-ink-color: "rgba(255, 255, 255, 0.78)"
+  input-disabled-ink-color: "rgba(255, 255, 255, 0.38)"
+  input-idle-line-color: "rgba(255, 255, 255, 0.14)"
+  input-hover-line-color: "rgba(255, 255, 255, 0.38)"
+  input-outlined-idle-border-color: "rgba(255, 255, 255, 0.14)"
+  input-outlined-hover-border-color: "rgba(255, 255, 255, 0.38)"
+  input-dropdown-icon-color: "rgba(255, 255, 255, 0.78)"
+  mdc-text-field-fill-color: "rgba(255, 255, 255, 0.08)"
+  mdc-text-field-ink-color: "#ffffff"
+  mdc-text-field-label-ink-color: "rgba(255, 255, 255, 0.78)"
+  mdc-text-field-idle-line-color: "rgba(255, 255, 255, 0.14)"
+  wa-form-control-background-color: "rgba(255, 255, 255, 0.08)"
+  wa-form-control-border-color: "rgba(255, 255, 255, 0.14)"
+  ha-color-form-background: "rgba(255, 255, 255, 0.08)"
+  ha-color-form-background-hover: "rgba(255, 255, 255, 0.12)"
+  ha-color-form-background-disabled: "rgba(255, 255, 255, 0.04)"
+  mdc-checkbox-unchecked-color: "rgba(255, 255, 255, 0.78)"
+  mdc-radio-unchecked-color: "rgba(255, 255, 255, 0.78)"
+
+  # ---------- toggles + sliders: blue when on ----------
+  ha-switch-background-color: "rgba(255, 255, 255, 0.14)"
+  ha-switch-background-color-hover: "rgba(255, 255, 255, 0.20)"
+  ha-switch-thumb-background-color: "#ffffff"
+  ha-switch-thumb-background-color-hover: "#ffffff"
+  ha-switch-checked-background-color: "#18bcf2"
+  ha-switch-checked-background-color-hover: "#37c8fd"
+  ha-switch-checked-thumb-background-color: "#111927"
+  ha-switch-checked-thumb-background-color-hover: "#111927"
+  switch-checked-color: "#18bcf2"
+  switch-checked-button-color: "#18bcf2"
+  switch-checked-track-color: "#18bcf2"
+  switch-unchecked-button-color: "#ffffff"
+  switch-unchecked-track-color: "rgba(255, 255, 255, 0.25)"
+  control-switch-on-color: "#18bcf2"
+  control-switch-off-color: "rgba(255, 255, 255, 0.25)"
+  slider-color: "#18bcf2"
+  slider-secondary-color: "#37c8fd"
+  slider-track-color: "rgba(255, 255, 255, 0.14)"
+  slider-bar-color: "rgba(255, 255, 255, 0.14)"
+  paper-slider-knob-color: "#18bcf2"
+  paper-slider-active-color: "#18bcf2"
+  paper-slider-container-color: "rgba(255, 255, 255, 0.14)"
+
+  # ---------- entity states ----------
+  paper-item-icon-color: "rgba(255, 255, 255, 0.78)"
+  paper-item-icon-active-color: "#18bcf2"
+  state-icon-color: "rgba(255, 255, 255, 0.78)"
+  state-active-color: "#18bcf2"
+  state-inactive-color: "rgba(255, 255, 255, 0.55)"
+  state-unavailable-color: "rgba(255, 255, 255, 0.30)"
+  state-light-active-color: "#ffaf00"
+  state-switch-active-color: "#18bcf2"
+  state-input_boolean-active-color: "#18bcf2"
+  state-fan-active-color: "#18bcf2"
+  state-climate-heat-color: "#ffaf00"
+  state-climate-cool-color: "#7bd4fb"
+  state-climate-auto-color: "#18bcf2"
+  state-binary_sensor-active-color: "#ffaf00"
+  state-lock-unlocked-color: "#ff3e3e"
+  state-lock-locked-color: "#18bcf2"
+  state-alarm_control_panel-armed_away-color: "#ff3e3e"
+  state-alarm_control_panel-triggered-color: "#ff3e3e"
+  state-person-home-color: "#18bcf2"
+  state-person-not_home-color: "rgba(255, 255, 255, 0.55)"
+  history-unknown-color: "rgba(255, 255, 255, 0.14)"
+  label-badge-background-color: "rgba(255, 255, 255, 0.10)"
+  label-badge-text-color: "#ffffff"
+  label-badge-red: "#ff3e3e"
+  label-badge-green: "#9fef00"
+  label-badge-yellow: "#ffaf00"
+  label-badge-blue: "#7bd4fb"
+
+  # ---------- graphs + energy ----------
+  graph-color-1: "#18bcf2"
+  graph-color-2: "#ffaf00"
+  graph-color-3: "#ff3e3e"
+  graph-color-4: "#c5f467"
+  graph-color-5: "#ffcc5c"
+  graph-color-6: "#ff8484"
+  graph-color-7: "#ffffff"
+  energy-solar-color: "#ffaf00"
+  energy-grid-consumption-color: "#ff3e3e"
+  energy-grid-return-color: "#9fef00"
+  energy-battery-in-color: "#c5f467"
+  energy-battery-out-color: "#ffcc5c"
+  energy-gas-color: "#ff8484"
+  energy-water-color: "#ffffff"
+
+  # ---------- HaCasa dashboard: hide its own background, the page-level gradient shows ----------
+  hacasa-bg-override: "none"
+  card-mod-theme: HaCasa Glass
+  card-mod-root-yaml: |
+    .: |
+      :host,
+      ha-app-layout,
+      app-header-layout,
+      hui-root,
+      hui-view,
+      hui-panel-view {
+        background: transparent !important;
+        background-color: transparent !important;
+        background-image: none !important;
+        animation: none !important;
+        min-height: 100%;
+      }
+      hacasa-nova {
+        --bg: none !important;
+        --hacasa-bg-override: none !important;
+      }
+    hacasa-nova$: |
+      .bg {
+        background: none !important;
+        background-image: none !important;
+        animation: none !important;
+        display: none !important;
+      }
+      .bg::after {
+        display: none !important;
+      }
+
+  # Dark-only theme: HA then always uses its dark base. The design tokens below make HA's newer
+  # buttons, chips and list highlights blue/orange/red glass instead of solid dark fills.
+  modes:
+    dark:
+      ha-color-primary-05: "#001721"
+      ha-color-primary-10: "#002e3e"
+      ha-color-primary-20: "#004156"
+      ha-color-primary-30: "#006787"
+      ha-color-primary-40: "#009ac7"
+      ha-color-primary-50: "#18bcf2"
+      ha-color-primary-60: "#37c8fd"
+      ha-color-primary-70: "#7bd4fb"
+      ha-color-primary-80: "#b9e6fc"
+      ha-color-primary-90: "#dff3fc"
+      ha-color-primary-95: "#eff9fe"
+      ha-color-on-primary-loud: "#111927"
+      ha-color-on-success-loud: "#111927"
+      ha-color-on-warning-loud: "#111927"
+      ha-color-on-danger-loud: "#ffffff"
+      ha-color-fill-primary-quiet-resting: "rgba(24, 188, 242, 0.10)"
+      ha-color-fill-primary-quiet-hover: "rgba(24, 188, 242, 0.16)"
+      ha-color-fill-primary-quiet-active: "rgba(24, 188, 242, 0.22)"
+      ha-color-fill-primary-normal-resting: "rgba(24, 188, 242, 0.16)"
+      ha-color-fill-primary-normal-hover: "rgba(24, 188, 242, 0.22)"
+      ha-color-fill-primary-normal-active: "rgba(24, 188, 242, 0.28)"
+      ha-color-fill-primary-loud-resting: "#18bcf2"
+      ha-color-fill-primary-loud-hover: "#37c8fd"
+      ha-color-fill-primary-loud-active: "#009ac7"
+      ha-color-fill-success-quiet-resting: "rgba(159, 239, 0, 0.10)"
+      ha-color-fill-success-quiet-hover: "rgba(159, 239, 0, 0.16)"
+      ha-color-fill-success-normal-resting: "rgba(159, 239, 0, 0.16)"
+      ha-color-fill-success-normal-hover: "rgba(159, 239, 0, 0.22)"
+      ha-color-fill-success-loud-resting: "#9fef00"
+      ha-color-fill-success-loud-hover: "#c5f467"
+      ha-color-fill-warning-quiet-resting: "rgba(255, 175, 0, 0.12)"
+      ha-color-fill-warning-quiet-hover: "rgba(255, 175, 0, 0.18)"
+      ha-color-fill-warning-normal-resting: "rgba(255, 175, 0, 0.18)"
+      ha-color-fill-warning-normal-hover: "rgba(255, 175, 0, 0.24)"
+      ha-color-fill-warning-loud-resting: "#ffaf00"
+      ha-color-fill-warning-loud-hover: "#ffc340"
+      ha-color-fill-danger-quiet-resting: "rgba(255, 62, 62, 0.12)"
+      ha-color-fill-danger-quiet-hover: "rgba(255, 62, 62, 0.18)"
+      ha-color-fill-danger-normal-resting: "rgba(255, 62, 62, 0.18)"
+      ha-color-fill-danger-normal-hover: "rgba(255, 62, 62, 0.24)"
+      ha-color-fill-danger-loud-resting: "#ff3e3e"
+      ha-color-fill-danger-loud-hover: "#ff6464"
+      ha-color-fill-neutral-quiet-resting: "rgba(255, 255, 255, 0.08)"
+      ha-color-fill-neutral-quiet-hover: "rgba(255, 255, 255, 0.14)"
+      ha-color-fill-neutral-quiet-active: "rgba(255, 255, 255, 0.20)"
+      ha-color-fill-neutral-normal-resting: "rgba(255, 255, 255, 0.10)"
+      ha-color-fill-neutral-normal-hover: "rgba(255, 255, 255, 0.14)"
+      ha-color-fill-neutral-normal-active: "rgba(255, 255, 255, 0.20)"
+      ha-color-border-neutral-quiet: "rgba(255, 255, 255, 0.14)"
+      ha-color-border-neutral-normal: "rgba(255, 255, 255, 0.24)"
+      ha-color-border-neutral-loud: "rgba(255, 255, 255, 0.38)"
+      ha-color-surface-low: "rgba(255, 255, 255, 0.08)"
+      ha-color-focus: "rgba(255, 255, 255, 0.55)"
