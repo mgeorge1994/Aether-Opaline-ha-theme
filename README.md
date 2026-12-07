@@ -1,4 +1,4 @@
-# Lumière HA theme
+# Aether Opaline HA theme
 
 Transparent "glass" theme for Home Assistant (dark only): frosted sidebar, toolbars, cards, dialogs and menus
 over a moving gradient background. Built to match the HaCasa dashboard card.
