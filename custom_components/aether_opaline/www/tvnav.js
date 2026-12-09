@@ -22,7 +22,7 @@
   window.__haTvNavInstalled = true;
 
   /* Generic HA cards, common custom cards, AND the div.card tiles used by the
-     HaCasa Nova dashboard (its whole UI is one custom element with its cards
+     Aether Opaline dashboard (its whole UI is one custom element with its cards
      rendered as div.card inside a shadow root). The large title-row weather
      panel (div.wx) is deliberately NOT a focus stop. */
   var CARD_SELECTOR = 'ha-card,ha-tile,button-card,ha-button-card,' +
@@ -30,7 +30,7 @@
     'ha-entities-card,ha-glance-card,ha-thermostat-card,' +
     'div.card,[data-ha-tv-card]';
 
-  /* Buttons and links, including HaCasa Nova's .tap buttons, its top navigation
+  /* Buttons and links, including Aether Opaline's .tap buttons, its top navigation
      <a> room links, and the weather ticker button. */
   var CONTROL_SELECTOR = 'a,area[href],button,input:not([type=hidden]),select,textarea,' +
     '[tabindex],[role=button],[role=link],[role=checkbox],[role=switch],' +
@@ -38,7 +38,7 @@
     'ha-slider,ha-textfield,ha-select,ha-checkbox,ha-control-button,' +
     'ha-formfield,ha-expansion-panel,ha-list-item-button';
 
-  /* Clickable divs inside HaCasa popups that are not buttons: pill tabs (.pt),
+  /* Clickable divs inside Aether Opaline popups that are not buttons: pill tabs (.pt),
      camera thumbnail (.camt), media seek bar (.seek), icon picker (.ipick),
      close buttons. Range inputs (input.ls) are already covered by 'input'. */
   var MODAL_EXTRA_SELECTOR = '.pt,.camt,.seek,.ipick,[data-close],button.back';
@@ -738,7 +738,7 @@
   function closeModal() {
     var modal = findModal();
     if (!modal) return false;
-    /* HaCasa popups: the in-popup back arrow steps back one view, otherwise
+    /* Aether Opaline popups: the in-popup back arrow steps back one view, otherwise
        the X ([data-close]), otherwise a click on the dim overlay. */
     try {
       var hb = modal.querySelector('button.back');
@@ -809,7 +809,7 @@
 
   /* A short OK clicks the focused item. Holding OK for just over half a second
      fires the card's "hold" action (its detail/more-info view). We synthesise
-     pointerdown/pointerup because the HaCasa dashboard's press directive uses
+     pointerdown/pointerup because the Aether Opaline dashboard's press directive uses
      those events for tap vs hold. */
   var enterTimer = null;
   var enterTarget = null;

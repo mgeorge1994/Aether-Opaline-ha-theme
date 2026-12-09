@@ -1,5 +1,5 @@
 // <hcn-energy-chart metric="gas|electricity" kind="day|month|year" .hass=...>
-// Thin HaCasa-styled wrapper around "Statistics Graph Chart Card" (HACS). The card does the charting
+// Thin Aether Opaline-styled wrapper around "Statistics Graph Chart Card" (HACS). The card does the charting
 // (bars or lines, date picker with prev/next + calendar) from HA's long-term statistics; this wrapper
 // builds its config from the gas page's Total / Heating / Hot water filter and a Bars|Lines + Compare row.
 (() => {
@@ -271,7 +271,7 @@
       if (this._bsig !== bsig || this._kind === "year") { this._bsig = bsig; this._renderBar(); }
       this._apply(); // zero-value / hidden series drop out of the graph
     }
-    // graph tooltip: HaCasa masks the page scroller (top fade), which keeps any backdrop-filter inside the page from blurring
+    // graph tooltip: Aether Opaline masks the page scroller (top fade), which keeps any backdrop-filter inside the page from blurring
     // what is behind it. So the card's tooltip stays hidden in place and a copy is drawn on <body>, like the calendar modal.
     _syncTip(root) {
       const t = root.querySelector(".sgc-tooltip"), shown = t && t.isConnected && t.style.display !== "none" && t.childNodes.length;
@@ -661,7 +661,7 @@
   .dsel select{appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
     border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#fff;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:4px 26px 4px 9px;cursor:pointer}
   .dsel select option{background:#2a2a30;color:#fff}
-  /* phones (same breakpoint as HaCasa): Bars / Lines as dropdowns, legend stacked */
+  /* phones (same breakpoint as Aether Opaline): Bars / Lines as dropdowns, legend stacked */
   @media (max-width:900px) and (not ((orientation:landscape) and (max-height:600px))){
     .mbtn{display:none} .msel{display:inline-flex}
     .lgd{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}

@@ -1,7 +1,7 @@
 /*
- * HaCasa animated background.
- * Loaded on every HA page via frontend.extra_module_url; draws only on the HaCasa dashboard.
- * Also drives any <canvas data-hacasa-bg> on a plain page (see hacasa-gradient-new.html).
+ * Aether Opaline animated background.
+ * Loaded on every HA page via frontend.extra_module_url; draws only on the Aether Opaline dashboard.
+ * Also drives any <canvas data-aether-opaline-bg> on a plain page (see aether-opaline-gradient-new.html).
  *
  * The look: a colour wheel (conic gradient) around a pivot that is always OFF screen.
  * - The pivot travels corner to corner: bottom-left -> bottom-right -> top-right -> top-left -> ...
@@ -13,33 +13,33 @@
  *   easing into each turnaround (it slows, stops and reverses), so nothing ever jumps.
  * - The pivot's travel turns the direction of the fade; the bands always radiate from it.
  *
- * The canvas is injected into the <hacasa-nova> card's shadow root, behind the card content:
+ * The canvas is injected into the <aether-opaline> card's shadow root, behind the card content:
  * HA's panels paint an opaque theme colour, so a page-level layer would be hidden.
  * Canvas 2D (conic gradient with a wedge fallback for old browsers); ignores reduced-motion.
  *
- * "HaCasa Glass" theme (themes/hacasa_glass.yaml, marker variable --hacasa-glass: 1):
+ * "Aether Opaline" theme (themes/aether_opaline.yaml, marker variable --aether-opaline-glass: 1):
  * - the gradient is drawn as ONE full-page layer behind all of HA (sidebar, Settings, every panel),
- *   instead of inside the HaCasa card;
+ *   instead of inside the Aether Opaline card;
  * - the parts of HA that have no theme variable for blur (sidebar, Settings toolbars, search
  *   bars, menus, popovers, tooltips, toasts, table headers, the Activity date header) get
- *   HaCasa's exact glass via a stylesheet adopted
+ *   Aether Opaline's exact glass via a stylesheet adopted
  *   into those components' shadow roots. Pick another theme and both switch off.
  */
 (() => {
-  if (window.__hacasaBg) return;
-  window.__hacasaBg = true;
+  if (window.__aetherOpalineBg) return;
+  window.__aetherOpalineBg = true;
 
   // ---------- settings: change these to tune the look ----------
   const CFG = {
-    dashboardPath: "/hacasa-nova",
+    dashboardPath: "/aether-opaline",
     legSeconds: 30,        // time for the pivot to move from one corner to the next (higher = calmer)
     colorSeconds: 30,      // average time for the pair to move on by one colour (higher = slower)
     outside: 1.2,          // pivot distance past each corner (1.2 = 120% of the screen size)
     renderScale: 0.5,      // canvas resolution vs. screen (gradients scale up smoothly)
     maxFps: 30,
     // the colours, in order; the gradient goes first -> last -> first -> ...
-    // a page can supply its own list first: window.HACASA_GRADIENT_PALETTE = ["rgb(..)", [r,g,b], ...]
-    palette: window.HACASA_GRADIENT_PALETTE || [
+    // a page can supply its own list first: window.AETHER_OPALINE_GRADIENT_PALETTE = ["rgb(..)", [r,g,b], ...]
+    palette: window.AETHER_OPALINE_GRADIENT_PALETTE || [
       [10, 31, 75],  // deep blue          16.0:1 with white text
       [75, 13, 32],  // dark burgundy      15.2:1
       [0, 48, 22],   // dark emerald       14.6:1
@@ -163,27 +163,27 @@
   const drive = (c) => { targets.add(c); if (!raf) raf = requestAnimationFrame(loop); };
   const undrive = (c) => targets.delete(c);
 
-  window.HacasaGradient = { CFG, paint, drive, undrive, pivotAt, pairAt };
+  window.AetherOpalineGradient = { CFG, paint, drive, undrive, pivotAt, pairAt };
 
-  // ---------- plain pages: <canvas data-hacasa-bg> ----------
-  const scanPage = () => document.querySelectorAll("canvas[data-hacasa-bg]").forEach(drive);
+  // ---------- plain pages: <canvas data-aether-opaline-bg> ----------
+  const scanPage = () => document.querySelectorAll("canvas[data-aether-opaline-bg]").forEach(drive);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scanPage);
   else scanPage();
 
-  // ---------- HA dashboard: inject into the hacasa-nova card ----------
+  // ---------- HA dashboard: inject into the aether-opaline card ----------
   const canvas = document.createElement("canvas");
-  canvas.id = "hacasa-bg";
+  canvas.id = "aether-opaline-bg";
   canvas.setAttribute("aria-hidden", "true");
   const style = document.createElement("style");
-  style.id = "hacasa-bg-style";
+  style.id = "aether-opaline-bg-style";
   style.textContent =
     ":host{isolation:isolate}" +
-    "#hacasa-bg{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;" +
+    "#aether-opaline-bg{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;" +
     "pointer-events:none;display:block;background:rgb(" + CFG.palette[0].join(",") + ")}";
 
   const findCard = (root, depth) => {
     if (!root || depth > 14) return null;
-    const hit = root.querySelector("hacasa-nova");
+    const hit = root.querySelector("aether-opaline");
     if (hit) return hit;
     const all = root.querySelectorAll("*");
     for (let i = 0; i < all.length; i++) {
@@ -195,47 +195,47 @@
   const onDashboard = () => location.pathname === CFG.dashboardPath ||
     location.pathname.indexOf(CFG.dashboardPath + "/") === 0;
 
-  // ---------- HaCasa Glass theme: page-wide gradient + frosted HA chrome ----------
+  // ---------- Aether Opaline theme: page-wide gradient + frosted HA chrome ----------
   const glassOn = () => getComputedStyle(document.documentElement)
-    .getPropertyValue("--hacasa-glass").trim() === "1";
+    .getPropertyValue("--aether-opaline-glass").trim() === "1";
 
   const pageCanvas = document.createElement("canvas");
-  pageCanvas.id = "hacasa-glass-bg";
+  pageCanvas.id = "aether-opaline-glass-bg";
   pageCanvas.setAttribute("aria-hidden", "true");
   pageCanvas.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:-1;" +
     "pointer-events:none;display:block;background:rgb(" + CFG.palette[0].join(",") + ")";
 
-  // HaCasa's glass recipes (www/community/HaCasa/hacasa-nova.js). The values come from theme
-  // variables in themes/hacasa_glass.yaml, so tuning needs only a theme reload; the fallbacks are
-  // HaCasa's own numbers.
+  // Aether Opaline's glass recipes (aether-opaline.js). The values come from theme
+  // variables in themes/aether_opaline.yaml, so tuning needs only a theme reload; the fallbacks are
+  // Aether Opaline's own numbers.
   const LINE = "var(--divider-color,rgba(255,255,255,.14))";
   const blur = (v) => "backdrop-filter:" + v + "!important;-webkit-backdrop-filter:" + v + "!important;";
   const MODAL_SHADOW = "0 1px 0 rgba(255,255,255,.08) inset,0 24px 60px rgba(0,0,0,.35)";
   const GLASS = {
-    // top bars: HaCasa .pill
+    // top bars: Aether Opaline .pill
     bar:    "background-color:var(--app-header-background-color,rgba(255,255,255,.10))!important;" +
             blur("var(--app-header-backdrop-filter,blur(20px) saturate(1.3))"),
-    // sidebar + notifications: HaCasa modal (.popup)
+    // sidebar + notifications: Aether Opaline modal (.popup)
     side:   "background-color:var(--sidebar-background-color,rgba(255,255,255,.10))!important;" +
-            blur("var(--hacasa-glass-sidebar-filter,blur(24px) saturate(1.3))"),
-    // dropdown menus + popovers: HaCasa .dd
+            blur("var(--aether-opaline-glass-sidebar-filter,blur(24px) saturate(1.3))"),
+    // dropdown menus + popovers: Aether Opaline .dd
     menu:   "background-color:var(--wa-color-surface-raised,rgba(255,255,255,.14))!important;" +
-            blur("var(--hacasa-glass-menu-filter,blur(24px) saturate(1.2))") +
+            blur("var(--aether-opaline-glass-menu-filter,blur(24px) saturate(1.2))") +
             "border:1px solid " + LINE + "!important;border-radius:8px!important;box-shadow:0 14px 34px rgba(0,0,0,.25)!important;",
-    // tooltips: HaCasa .pmenu
+    // tooltips: Aether Opaline .pmenu
     tip:    "background-color:var(--ha-tooltip-background-color,rgba(44,46,50,.8))!important;" +
-            blur("var(--hacasa-glass-menu-filter,blur(24px) saturate(1.2))") +
+            blur("var(--aether-opaline-glass-menu-filter,blur(24px) saturate(1.2))") +
             "border:1px solid " + LINE + ";color:#fff!important;",
-    // toasts: HaCasa .toast
-    toast:  "background-color:var(--hacasa-glass-toast-background,rgba(255,255,255,.14))!important;" +
-            blur("var(--hacasa-glass-toast-filter,blur(20px) saturate(1.3))") +
+    // toasts: Aether Opaline .toast
+    toast:  "background-color:var(--aether-opaline-glass-toast-background,rgba(255,255,255,.14))!important;" +
+            blur("var(--aether-opaline-glass-toast-filter,blur(20px) saturate(1.3))") +
             "border:1px solid " + LINE + ";color:#fff!important;",
-    // sticky table headers: HaCasa .popup .foot
-    sticky: "background-color:var(--hacasa-glass-sticky-background,rgba(44,46,50,.6))!important;" +
-            blur("var(--hacasa-glass-sticky-filter,blur(24px) saturate(1.3))"),
+    // sticky table headers: Aether Opaline .popup .foot
+    sticky: "background-color:var(--aether-opaline-glass-sticky-background,rgba(44,46,50,.6))!important;" +
+            blur("var(--aether-opaline-glass-sticky-filter,blur(24px) saturate(1.3))"),
     // blur-only: transparent background + backdrop-filter (no dark tint)
     blur:   "background-color:transparent!important;" +
-            blur("var(--hacasa-glass-sticky-filter,blur(24px) saturate(1.3))"),
+            blur("var(--aether-opaline-glass-sticky-filter,blur(24px) saturate(1.3))"),
   };
   const bar = "{" + GLASS.bar + "}", menu = "{" + GLASS.menu + "}";
   // component tag -> CSS added inside its shadow root (selectors from the HA 2026.11 frontend)
@@ -330,7 +330,7 @@
     if (!card || !card.isConnected || !card.shadowRoot) card = findCard(document, 0);
     if (!card || !card.shadowRoot) return;
     const sr = card.shadowRoot;
-    if (!sr.getElementById("hacasa-bg-style")) sr.appendChild(style);
+    if (!sr.getElementById("aether-opaline-bg-style")) sr.appendChild(style);
     if (canvas.parentNode !== sr || sr.firstChild !== canvas) sr.insertBefore(canvas, sr.firstChild);
     drive(canvas);
   };

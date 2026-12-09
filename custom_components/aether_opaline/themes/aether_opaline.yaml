@@ -1,22 +1,22 @@
-# HaCasa Glass: all of Home Assistant (sidebar, Settings, devices, dialogs, menus, dashboards)
-# as frosted glass over the moving HaCasa gradient. White text, Home Assistant blue / orange / red.
+# Aether Opaline: all of Home Assistant (sidebar, Settings, devices, dialogs, menus, dashboards)
+# as frosted glass over the moving Aether Opaline gradient. White text, Home Assistant blue / orange / red.
 #
 # How it works:
-# - `hacasa-glass: "1"` is a marker. www/hacasa-bg-early.js (frontend extra_module_url) sees it and
-#   1) draws the HaCasa gradient as a full-page layer behind all of HA,
+# - `aether-opaline-glass: "1"` is a marker. www/aether-opaline-bg-early.js (frontend extra_module_url) sees it and
+#   1) draws the Aether Opaline gradient as a full-page layer behind all of HA,
 #   2) frosts the parts HA has no theme variable for (sidebar, Settings toolbars, menus, popovers,
 #      tooltips, toasts, table headers). Switch to another theme and both turn off.
 # - The page background is fully transparent: HA stacks several page layers, so any tint would add up.
-# - Every glass value is copied 1:1 from HaCasa (www/community/HaCasa/hacasa-nova.js):
+# - Every glass value is copied 1:1 from Aether Opaline (aether-opaline.js):
 #     card     rgba(255,255,255,.10)  blur(16px) saturate(1.2)  border .14  radius 8px
 #     popup    rgba(255,255,255,.10)  blur(24px) saturate(1.3)  radius 10px, scrim rgba(20,20,20,.55) blur(8px)
 #     dropdown rgba(255,255,255,.14)  blur(24px) saturate(1.2)
 #     top bar  rgba(255,255,255,.10)  blur(20px) saturate(1.3)
 #     sidebar  = popup glass (rgba(255,255,255,.10) blur(24px) saturate(1.3))
-#   The hacasa-glass-* variables feed the injected styles in hacasa-bg-early.js, so changing any
+#   The aether-opaline-glass-* variables feed the injected styles in aether-opaline-bg-early.js, so changing any
 #   value here only needs Developer tools > Actions > frontend.reload_themes (no restart).
-HaCasa Glass:
-  hacasa-glass: "1"
+Aether Opaline:
+  aether-opaline-glass: "1"
 
   # ---------- colours: Home Assistant blue / orange / red, white text ----------
   primary-color: "#18bcf2"
@@ -33,11 +33,11 @@ HaCasa Glass:
   info-color: "#ffffff"
 
   primary-text-color: "#ffffff"
-  secondary-text-color: "rgba(255, 255, 255, 0.78)"    # HaCasa --fg-2
+  secondary-text-color: "rgba(255, 255, 255, 0.78)"    # Aether Opaline --fg-2
   disabled-text-color: "rgba(255, 255, 255, 0.38)"
   mdc-theme-text-primary-on-background: "#ffffff"
   mdc-theme-text-secondary-on-background: "rgba(255, 255, 255, 0.78)"
-  divider-color: "rgba(255, 255, 255, 0.14)"            # HaCasa --line
+  divider-color: "rgba(255, 255, 255, 0.14)"            # Aether Opaline --line
   outline-color: "rgba(255, 255, 255, 0.14)"
   scrollbar-thumb-color: "rgba(255, 255, 255, 0.25)"
 
@@ -48,7 +48,7 @@ HaCasa Glass:
   clear-background-color: "transparent"
   ha-panel-background: "transparent"
 
-  # ---------- cards (HaCasa .card) ----------
+  # ---------- cards (Aether Opaline .card) ----------
   card-background-color: "rgba(255, 255, 255, 0.10)"
   ha-card-background: "rgba(255, 255, 255, 0.10)"
   ha-card-backdrop-filter: "blur(16px) saturate(1.2)"
@@ -63,7 +63,7 @@ HaCasa Glass:
   code-editor-background-color: "rgba(20, 20, 24, 0.32)"
   code-editor-gutter-color: "transparent"
 
-  # ---------- header bars (HaCasa top nav pill) ----------
+  # ---------- header bars (Aether Opaline top nav pill) ----------
   app-header-background-color: "rgba(255, 255, 255, 0.10)"
   app-header-backdrop-filter: "blur(20px) saturate(1.3)"
   app-header-text-color: "#ffffff"
@@ -72,16 +72,16 @@ HaCasa Glass:
   app-header-edit-background-color: "rgba(44, 46, 50, 0.8)"
   app-header-edit-text-color: "#ffffff"
 
-  # ---------- sidebar + notifications (HaCasa modal / .popup glass) ----------
+  # ---------- sidebar + notifications (Aether Opaline modal / .popup glass) ----------
   sidebar-background-color: "rgba(255, 255, 255, 0.10)"
-  hacasa-glass-sidebar-filter: "blur(24px) saturate(1.3)"
+  aether-opaline-glass-sidebar-filter: "blur(24px) saturate(1.3)"
   sidebar-text-color: "rgba(255, 255, 255, 0.78)"
   sidebar-icon-color: "rgba(255, 255, 255, 0.78)"
   sidebar-selected-text-color: "#18bcf2"
   sidebar-selected-icon-color: "#18bcf2"
   sidebar-menu-button-text-color: "rgba(255, 255, 255, 0.78)"
 
-  # ---------- dialogs, more-info, bottom sheets (HaCasa .popup + .overlay) ----------
+  # ---------- dialogs, more-info, bottom sheets (Aether Opaline .popup + .overlay) ----------
   ha-dialog-surface-background: "rgba(255, 255, 255, 0.10)"
   ha-dialog-surface-backdrop-filter: "blur(24px) saturate(1.3)"
   ha-dialog-scrim-backdrop-filter: "blur(8px)"
@@ -93,7 +93,7 @@ HaCasa Glass:
   ha-bottom-sheet-handle-color: "rgba(255, 255, 255, 0.38)"
   mdc-theme-surface: "rgba(255, 255, 255, 0.10)"
 
-  # ---------- menus, popovers, tooltips (HaCasa .dd / .pmenu) ----------
+  # ---------- menus, popovers, tooltips (Aether Opaline .dd / .pmenu) ----------
   wa-color-surface-raised: "rgba(255, 255, 255, 0.14)"
   wa-color-surface-border: "rgba(255, 255, 255, 0.14)"
   wa-color-overlay-modal: "rgba(20, 20, 20, 0.55)"
@@ -102,11 +102,11 @@ HaCasa Glass:
   ha-tooltip-background-color: "rgba(44, 46, 50, 0.8)"
   ha-tooltip-text-color: "#ffffff"
   ha-tooltip-box-shadow: "0 14px 34px rgba(0,0,0,.25)"
-  hacasa-glass-menu-filter: "blur(24px) saturate(1.2)"
-  hacasa-glass-toast-background: "rgba(255, 255, 255, 0.14)"
-  hacasa-glass-toast-filter: "blur(20px) saturate(1.3)"
-  hacasa-glass-sticky-background: "rgba(44, 46, 50, 0.6)"
-  hacasa-glass-sticky-filter: "blur(24px) saturate(1.3)"
+  aether-opaline-glass-menu-filter: "blur(24px) saturate(1.2)"
+  aether-opaline-glass-toast-background: "rgba(255, 255, 255, 0.14)"
+  aether-opaline-glass-toast-filter: "blur(20px) saturate(1.3)"
+  aether-opaline-glass-sticky-background: "rgba(44, 46, 50, 0.6)"
+  aether-opaline-glass-sticky-filter: "blur(24px) saturate(1.3)"
 
   # ---------- inputs ----------
   input-fill-color: "rgba(255, 255, 255, 0.08)"
@@ -200,9 +200,9 @@ HaCasa Glass:
   energy-gas-color: "#ff8484"
   energy-water-color: "#ffffff"
 
-  # ---------- HaCasa dashboard: hide its own background, the page-level gradient shows ----------
-  hacasa-bg-override: "none"
-  card-mod-theme: HaCasa Glass
+  # ---------- Aether Opaline dashboard: hide its own background, the page-level gradient shows ----------
+  aether-opaline-bg-override: "none"
+  card-mod-theme: Aether Opaline
   card-mod-root-yaml: |
     .: |
       :host,
@@ -217,11 +217,11 @@ HaCasa Glass:
         animation: none !important;
         min-height: 100%;
       }
-      hacasa-nova {
+      aether-opaline {
         --bg: none !important;
-        --hacasa-bg-override: none !important;
+        --aether-opaline-bg-override: none !important;
       }
-    hacasa-nova$: |
+    aether-opaline$: |
       .bg {
         background: none !important;
         background-image: none !important;
