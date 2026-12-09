@@ -1,3 +1,5 @@
+/* hcn: registered so the top bar edge fade (.links .lsc) can animate with the scroll (local patch) */
+try{for(const n of ["--hcn-fl","--hcn-fr"])CSS.registerProperty({name:n,syntax:"<length>",inherits:false,initialValue:"0px"});}catch(e){}
 /* hcnStale: keep showing the last good climate state while a (cloud, battery) climate entity is unknown/unavailable (local patch) */
 window.hcnStale=window.hcnStale||(()=>{const L=new Map();return h=>{const st=h&&h.states;if(!st)return h;let out=null;
 for(const id in st){if(id.charCodeAt(0)!==99||!id.startsWith("climate."))continue;const x=st[id];
@@ -544,7 +546,7 @@ function di(t,e){let a=aa(t,e),po=G(t,e.id).powerOnly,nc=hcnNoCtl(t,e.id,a.main)
     ${u.length>1?d`<div class="ctl row" @click=${$=>$.stopPropagation()}>
       ${u.length>1?u.slice(0,4).map($=>d`<button class=${T({mode:!0,on:e.state===$})} title=${$} @click=${()=>t.call("climate","set_hvac_mode",{entity_id:e.entity_id,hvac_mode:$})}><ha-icon icon=${h[$]||"mdi:thermostat"}></ha-icon></button>`):m}
     </div>`:m}
-    ${r!=null?d`<div class="rail" style="--v:${g.toFixed(1)}" @pointerdown=${$=>Tc($,C,k,l,v)}>
+    ${s&&r!=null?d`<div class="rail" style="--v:${g.toFixed(1)}" @pointerdown=${$=>Tc($,C,k,l,v)}>
       <em class="up" @click=${c(l)}>+</em><i></i><b data-v=${r.toFixed(1)}></b><em class="dn" @click=${c(-l)}>−</em>
     </div>`:m}
     <div class="lbl"><span>${xc(t,e,o!=null?r:null,p.bottom)}</span></div>
@@ -802,6 +804,7 @@ function Rc(t){let e=t.home.energy,a=t.hass.states,i=S(t.config.home?.energy?.pr
       ${r?m:d`<div class="i">${ie("mdi:cctv")}</div>`}
     </div>`};return{sub:e.length?n("{n} camera's \xB7 tik voor live beeld",{n:e.length}):n("Geen camera's gevonden"),body:Nc(n("Camera's"),e.map(a))}}var rs=`
   .page{position:absolute;inset:calc(158px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 0 0 0;overflow:auto;padding:0 var(--pad) 60px;scrollbar-width:thin}
+  @media ((min-width:901px) or ((orientation:landscape) and (max-height:600px))){ .page{inset:calc(102px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 0 0 0;padding-top:56px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 34px);mask-image:linear-gradient(to bottom,transparent 0,#000 34px)} }   /* cards fade out under the top bar */
   .phead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px}
   .phead h1{font-size:48px;font-weight:600;letter-spacing:-2.4px;line-height:1;margin-top:8px}
   .peb{font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);display:flex;align-items:center}
@@ -8638,6 +8641,17 @@ zodiac-virgo|horoscope`;var ms=null,Zc=()=>ms||(ms=hs.split(`
   .ham ha-icon{--mdc-icon-size:20px}
   .pill{border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 10px 30px rgba(0,0,0,.18)}
   .links{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 560px);overflow:auto;scrollbar-width:none}
+  /* LOCAL PATCH (hcn): the links scroll inside .lsc and fade out at the left / right edge that has more links, like the page
+     cards fade under the top bar; the fade follows the scroll (scroll-driven animation), none when everything fits */
+  .links .lsc{display:contents}   /* phones: the drawer / room sheet keep their own layout */
+  @media ((min-width:901px) or ((orientation:landscape) and (max-height:600px))){
+    .links.lfade{overflow:hidden;display:block}
+    .links.lfade .lsc{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-radius:inherit;
+      -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--hcn-fl),#000 calc(100% - var(--hcn-fr)),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 var(--hcn-fl),#000 calc(100% - var(--hcn-fr)),transparent 100%);
+      animation:hcnLfade linear both;animation-timeline:scroll(self inline)}
+    .links.lfade .lsc::-webkit-scrollbar{display:none}
+  }
+  @keyframes hcnLfade{0%{--hcn-fl:0px;--hcn-fr:34px}12%{--hcn-fl:34px;--hcn-fr:34px}88%{--hcn-fl:34px;--hcn-fr:34px}100%{--hcn-fl:34px;--hcn-fr:0px}}
   .links a{font-size:clamp(12px,1vw,14px);white-space:nowrap;font-weight:600;padding:0 clamp(8px,.85vw,14px);height:36px;display:flex;align-items:center;border-radius:999px;color:var(--fg-2);cursor:pointer;transition:background .2s,color .2s}
   .links a:hover{background:rgba(255,255,255,.08);color:#fff}
   .links a.active{background:rgba(255,255,255,.26);color:#fff;font-weight:700}
@@ -9764,7 +9778,7 @@ applyConfig(){this.config=mn(Qi,this.cardConfig,this.userConfig),this._hcnShower
       </nav>
       ${p&&(this.config.phoneNav!=="top"||this.edit)?this.renderBottomNav(e,i):m}
       ${this._hcnSlot(this.settings?"settings":this.page||(e?e.id:"home"),()=>this.settings?xs(this):this.page?os(this,this.page):e?this.renderRoom(e):this.renderHome(a))}
-      ${this.hass.connected===!1?d`<div class="offline"><ha-icon icon="mdi:lan-disconnect"></ha-icon>${n("Geen verbinding met Home Assistant")}</div>`:m}
+      ${m}
       ${this.toast?d`<div class=${T({toast:!0,info:this.toastCls==="info",ok:this.toastCls==="ok",out:!!this.toastOut})}>${this.toastCls==="ok"?d`<ha-icon icon="mdi:check-circle-outline"></ha-icon>`:m}${this.toast}</div>`:m}
       ${this.idle?ir(this):m}
       ${this.popup?d`<div class="overlay" @click=${u=>{(u.target.classList.contains("overlay")&&this.popup?.type!=="wizard"||u.target.closest?.("[data-close]"))&&(this.popup=null)}}>${this.safePopup()}</div>`:m}
@@ -9776,8 +9790,8 @@ applyConfig(){this.config=mn(Qi,this.cardConfig,this.userConfig),this._hcnShower
         ${p?m:d`<span class="sep"></span>${[...r].reverse().map(s=>d`<a class=${T({active:this.page===s})} title=${n(Fe[s].label)} @click=${()=>{this.drawer=!1,this.goPath("__"+s+"__")}}><ha-icon icon=${Fe[s].icon}></ha-icon><span>${n(Fe[s].label)}</span></a>`)}`}
         <a class=${T({rtab:!0,active:!a,hhome:!e&&!a})} title=${e?e.name:a?n("Kamers"):n("Thuis")} @pointerdown=${this._hcnScrubDown} @click=${()=>{this.drawer=!1;if(e||!a)return;let L=this._hcnList(),r=L[Math.min(this._hcnLastIdx||0,L.length-1)];this.go(r||null)}}><img class="ico" src=${ae(e||a?"floorplan":"home")} alt=""><span>${e?e.name:a?n("Kamers"):m}</span></a>
       </div>`}
-    </div>`}renderLinks(e,a){if(this.searchOpen&&!this.drawer&&!matchMedia("(max-width:900px) and (not ((orientation:landscape) and (max-height:600px)))").matches)return d`<div class="links pill srch">${ba(this)}</div>`;let i=d`<a class=${T({more:!0,active:!!a})} @click=${()=>this.openPopup({type:"more"})}>${n("Meer")}</a><span class="sep"></span><a class=${T({search:!0,active:!!this.searchOpen})} title=${n("Zoeken")} @click=${()=>{this.searchOpen=!this.searchOpen,this.searchOpen||(this.search="")}}><img class="ico" src=${ae("search")} alt=""></a>`,r=this.config.navMode==="floors"?this.floorGroups:[],o=d`<a class=${T({homei:!0,active:!e})} title=${n("Thuis")} @click=${()=>this.go(null)}><img class="ico" src=${ae("hacasa")} alt="HaCasa"></a>`;if(r.length<2)return d`<div class="links pill">${o}
-      ${this.rooms.map(l=>d`<a class=${T({active:e?.id===l.id})} @click=${()=>this.go(l)}>${l.name}</a>`)}${i}</div>`;let s=this.drawer&&this.config.navExpand;return d`<div class=${T({links:!0,pill:!0,floors:!0,expanded:s})}>${o}
+    </div>`}renderLinks(e,a){if(this.searchOpen&&!this.drawer&&!matchMedia("(max-width:900px) and (not ((orientation:landscape) and (max-height:600px)))").matches)return d`<div class="links pill srch">${ba(this)}</div>`;let i=d`<a class=${T({more:!0,active:!!a})} @click=${()=>this.openPopup({type:"more"})}>${n("Meer")}</a><span class="sep"></span><a class=${T({search:!0,active:!!this.searchOpen})} title=${n("Zoeken")} @click=${()=>{this.searchOpen=!this.searchOpen,this.searchOpen||(this.search="")}}><img class="ico" src=${ae("search")} alt=""></a>`,r=this.config.navMode==="floors"?this.floorGroups:[],o=d`<a class=${T({homei:!0,active:!e})} title=${n("Thuis")} @click=${()=>this.go(null)}><img class="ico" src=${ae("hacasa")} alt="HaCasa"></a>`;if(r.length<2)return d`<div class="links pill lfade"><div class="lsc">${o}
+      ${this.rooms.map(l=>d`<a class=${T({active:e?.id===l.id})} @click=${()=>this.go(l)}>${l.name}</a>`)}${i}</div></div>`;let s=this.drawer&&this.config.navExpand;return d`<div class=${T({links:!0,pill:!0,floors:!0,expanded:s})}>${o}
       ${r.map(l=>{let c=l.rooms.includes(e);return d`<div class=${T({fl:!0,open:s||this.navFloor===l.id})} @mouseleave=${()=>{!this.drawer&&this.navFloor===l.id&&(this.navFloor=null)}}>
           <a class=${T({active:c})} @click=${()=>{s||(this.navFloor=this.navFloor===l.id?null:l.id)}}>${l.name}${c?d`<small>${e.name}</small>`:m}${s?m:d`<ha-icon icon="mdi:chevron-down"></ha-icon>`}</a>
           <div class="dd">${l.rooms.map(p=>d`<a class=${T({active:e?.id===p.id})} @click=${()=>{this.navFloor=null,this.go(p)}}>${p.name}</a>`)}</div>

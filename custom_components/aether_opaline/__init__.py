@@ -27,10 +27,10 @@ _BASE = "/aether_opaline"
 # (file, resource type): loaded in this order
 _RESOURCES = [
     ("hacasa-nova.js", "module"),
-    ("hacasa-auto-room.js", "js"),
-    ("hcn-energy-chart.js", "js"),
-    ("hc-guest-mode-modal.js", "js"),
-    ("tvnav.js", "js"),
+    ("hacasa-auto-room.js", "module"),
+    ("hcn-energy-chart.js", "module"),
+    ("hc-guest-mode-modal.js", "module"),
+    ("tvnav.js", "module"),
 ]
 
 

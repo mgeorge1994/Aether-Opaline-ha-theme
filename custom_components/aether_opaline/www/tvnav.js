@@ -9,6 +9,13 @@
 (function () {
   'use strict';
 
+  /* TV only: this file is also registered as a normal Lovelace resource, so
+     without this guard it hid the mouse cursor and the Menu button in every
+     desktop/mobile browser. Samsung Tizen TVs only. */
+  if (!/Tizen|SMART-?TV/i.test(navigator.userAgent)) {
+    return;
+  }
+
   if (window.__haTvNavInstalled) {
     return;
   }
@@ -31,6 +38,11 @@
     'ha-slider,ha-textfield,ha-select,ha-checkbox,ha-control-button,' +
     'ha-formfield,ha-expansion-panel,ha-list-item-button';
 
+  /* Clickable divs inside HaCasa popups that are not buttons: pill tabs (.pt),
+     camera thumbnail (.camt), media seek bar (.seek), icon picker (.ipick),
+     close buttons. Range inputs (input.ls) are already covered by 'input'. */
+  var MODAL_EXTRA_SELECTOR = '.pt,.camt,.seek,.ipick,[data-close],button.back';
+
   var FOCUS_SELECTOR = CARD_SELECTOR + ',' + CONTROL_SELECTOR;
 
   /* A slightly larger single gray ring. Negative offset keeps it INSIDE the
@@ -40,17 +52,20 @@
   var RING_OFFSET = '-4px';
   var TOP_RING_OFFSET = '-6px';
 
-  var cursorCss = '* { cursor: none !important; }' +
+  var cursorCss = '* { cursor: none !important; box-shadow: none !important; text-shadow: none !important;' +
+    'backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }' +
     'html, body { cursor: none !important; }' +
     '*:focus { outline: none !important; }' +
     'button[aria-label="Menu"] { display: none !important; }' +
     '[data-ha-tv-focused="1"] {' +
     'outline: ' + RING_OUTLINE + ' !important;' +
     'outline-offset: ' + RING_OFFSET + ' !important;' +
+    'box-shadow: none !important;' +
     '}' +
     'nav.nav a[data-ha-tv-focused="1"] {' +
     'outline: ' + TOP_RING_OUTLINE + ' !important;' +
     'outline-offset: ' + TOP_RING_OFFSET + ' !important;' +
+    'box-shadow: none !important;' +
     '}';
 
   var current = null;
@@ -110,8 +125,28 @@
     }
   }
 
+  /* Home Assistant's own chrome (sidebar, top app bar) shares the page with
+     the dashboard. Skip it completely so the arrows never get trapped in the
+     sidebar list; it stays visible but is not a navigation stop. */
+  function insideHaChrome(element) {
+    var node = element;
+    var guard = 0;
+    while (node && guard++ < 40) {
+      if (node.nodeType === 1) {
+        var tag = node.tagName;
+        if (tag === 'HA-SIDEBAR' || tag === 'HA-TOP-APP-BAR' ||
+            tag === 'HA-MENU-BUTTON') {
+          return true;
+        }
+      }
+      node = node.host || node.parentNode;
+    }
+    return false;
+  }
+
   function addItem(element, out, cardOut) {
-    if (!element || out.indexOf(element) !== -1 || !isVisible(element)) {
+    if (!element || insideHaChrome(element) || out.indexOf(element) !== -1 ||
+        !isVisible(element)) {
       return;
     }
     out.push(element);
@@ -349,12 +384,21 @@
   }
 
   /* Sub-buttons inside a card (colours, 25/50/75, etc.) are intentionally not
-     separate navigation stops. */
+     separate navigation stops. Exception: graph/energy/statistics cards have
+     useful controls (compare, calendar, prev/next, day/month/year). */
+  function isChartCard(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var tag = (el.tagName || '').toLowerCase();
+    if (/energy|chart|graph|statistic/.test(tag)) return true;
+    if (matches(el, 'apexcharts-card,mini-graph-card,statistics-chart,hcn-energy-chart')) return true;
+    return false;
+  }
   function insideCard(element) {
     var node = element ? element.parentNode : null;
     var guard = 0;
     while (node && guard < 20) {
       if (node.nodeType === 1 && matches(node, CARD_SELECTOR)) {
+        if (isChartCard(node)) return false;
         return true;
       }
       node = node.host || node.parentNode;
@@ -372,11 +416,15 @@
     var modal = findModal();
     if (modal) {
       try {
-        var modalEls = deepCollect(modal, []);
+        /* the ••• menu (.pmenu) is a sibling of .popup inside .pw */
+        var modalRoot = (modal.parentNode && modal.parentNode.classList &&
+          modal.parentNode.classList.contains('pw')) ? modal.parentNode : modal;
+        var modalEls = deepCollect(modalRoot, []);
         var modalTargets = [];
         var k;
         for (k = 0; k < modalEls.length; k++) {
-          if (matches(modalEls[k], CONTROL_SELECTOR) &&
+          if ((matches(modalEls[k], CONTROL_SELECTOR) ||
+               matches(modalEls[k], MODAL_EXTRA_SELECTOR)) &&
               isVisible(modalEls[k])) {
             modalTargets.push(modalEls[k]);
           }
@@ -687,6 +735,65 @@
     try { form.submit(); } catch (e2) {}
   }
 
+  function closeModal() {
+    var modal = findModal();
+    if (!modal) return false;
+    /* HaCasa popups: the in-popup back arrow steps back one view, otherwise
+       the X ([data-close]), otherwise a click on the dim overlay. */
+    try {
+      var hb = modal.querySelector('button.back');
+      if (hb && isVisible(hb)) { hb.click(); return true; }
+      var dc = modal.querySelector('[data-close]');
+      if (dc) { dc.click(); return true; }
+      var ov = modal.parentNode;
+      while (ov && ov.nodeType === 1 && !(ov.classList && ov.classList.contains('overlay'))) {
+        ov = ov.parentNode;
+      }
+      if (ov && ov.nodeType === 1) {
+        var ce = document.createEvent('MouseEvents');
+        ce.initMouseEvent('click', true, true, window, 1, 0, 0, 0, 0,
+          false, false, false, false, 0, null);
+        ov.dispatchEvent(ce);
+        return true;
+      }
+    } catch (eh) {}
+    // Try common close buttons inside the modal
+    var sels = [
+      'ha-icon-button[aria-label="Close"]',
+      'ha-icon-button[title="Close"]',
+      'button[aria-label="Close"]',
+      'mwc-icon-button[title="Close"]',
+      '[data-dialog="close"]',
+      '.close',
+      'ha-dialog-header ha-icon-button'
+    ];
+    var i, btn;
+    for (i = 0; i < sels.length; i++) {
+      try {
+        btn = modal.querySelector(sels[i]);
+        if (btn && isVisible(btn)) { btn.click(); return true; }
+      } catch (e) {}
+    }
+    // Try inside shadow roots of the modal
+    var all = deepCollect(modal, []);
+    for (i = 0; i < all.length; i++) {
+      try {
+        if (matches(all[i], 'ha-icon-button,button,mwc-icon-button') && isVisible(all[i])) {
+          var label = ((all[i].getAttribute('aria-label')||'') + ' ' + (all[i].getAttribute('title')||'') + ' ' + (all[i].textContent||'')).toLowerCase();
+          if (/close|dismiss|cancel|back/.test(label)) { all[i].click(); return true; }
+        }
+      } catch (e) {}
+    }
+    // Fallback: Escape then history.back
+    try {
+      var esc = document.createEvent('KeyboardEvent');
+      esc.initKeyboardEvent('keydown', true, true, window, 'Escape', 0, false, false, false, false);
+      modal.dispatchEvent(esc);
+    } catch (e2) {}
+    try { window.history.back(); } catch (e3) {}
+    return true;
+  }
+
   function goBack() {
     try {
       if (window.parent && window.parent !== window) {
@@ -758,7 +865,26 @@
     if (code === 10009 || code === 461 || code === 27 || code === 8) {
       event.preventDefault();
       event.stopPropagation();
-      goBack();
+      if (findModal()) {
+        closeModal();
+      } else {
+        goBack();
+      }
+      return;
+    }
+    if ((code === 37 || code === 39) && current && matches(current, 'input[type=range]')) {
+      /* Left/Right change a focused range slider (popup brightness etc.). */
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        var mn = parseFloat(current.min || '0'), mx = parseFloat(current.max || '100');
+        var st = parseFloat(current.step) || Math.max(1, Math.round((mx - mn) / 20));
+        var step = Math.max(st, Math.round((mx - mn) / 20 / st) * st);
+        var nv = Math.max(mn, Math.min(mx, parseFloat(current.value) + (code === 39 ? step : -step)));
+        current.value = String(nv);
+        current.dispatchEvent(new Event('input', { bubbles: true }));
+        current.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (er) {}
       return;
     }
     if (code === 37 || code === 38 || code === 39 || code === 40) {
@@ -879,17 +1005,27 @@
     return false;
   }
 
+  /* Used by the TV renderer's Back button: closes an open modal first. */
+  window.__haTvNavBack = function () {
+    if (findModal()) { closeModal(); return true; }
+    return false;
+  };
+
   function init() {
     installCursorSuppression();
+    /* page background (static dithered gradient) is set by the TV renderer's injected CSS */
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     setInterval(function () {
-      if (current && isAttached(current)) {
+      /* Recover when the focused element is gone or was one of HA's own
+         sidebar controls (for example before the dashboard finished loading). */
+      if (current && isAttached(current) && !insideHaChrome(current)) {
         return;
       }
       refresh();
       /* Start on the first dashboard tile (Attention), not a header button or
-         the large weather panel above it. */
+         the large weather panel above it. Wait until a tile exists rather than
+         grabbing whatever focusable element happens to be on the page. */
       var start = [];
       var i;
       for (i = 0; i < cards.length; i++) {
@@ -898,11 +1034,12 @@
         }
       }
       if (!start.length) {
-        start = cards.length ? cards : pool();
+        start = cards;
       }
-      if (start.length) {
-        applyFocus(start[0]);
+      if (!start.length) {
+        return;
       }
+      applyFocus(start[0]);
     }, 500);
   }
 

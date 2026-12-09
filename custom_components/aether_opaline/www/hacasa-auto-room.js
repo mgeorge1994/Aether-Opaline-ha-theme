@@ -377,13 +377,18 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   };
 });
 
-/* Home (HaCasa) dashboard: no sidebar and no top bar. A white hamburger button (no background) at the top left opens the sidebar.
- * Uses Home Assistant's own kiosk mode (sidebar becomes a slide-in drawer) while this dashboard is open, and hides the top bar.
- * Add ?header=1 to the URL to bring the top bar back (e.g. to edit the dashboard). */
+/* Home (HaCasa) dashboard: no native top bar (menu button, title, search / chat / edit). Only HaCasa's own navbar stays.
+ * On phones (where the sidebar is a slide-in drawer) a white hamburger button, no background, sits at the top left and opens it.
+ * Add ?header=1 to the URL to bring the top bar back (e.g. to edit the dashboard).
+ * Everywhere: the hamburger inside the sidebar itself is hidden (it only collapsed the docked sidebar); on desktop the whole
+ * sidebar header row is hidden too, so the first item is the Home dashboard. */
 (() => {
   const PATH = '/hacasa-nova';
   const sheet = new CSSStyleSheet(), applied = new WeakSet();
   const CSS = ':host{--header-height:0px !important} .header{display:none !important} hui-view-container{padding-top:var(--safe-area-inset-top,0px) !important}';
+  const sideSheet = new CSSStyleSheet(), sideApplied = new WeakSet();
+  sideSheet.replaceSync('');   // the sidebar's own hamburger / header row is shown again
+  const narrow = matchMedia('(max-width:870px)');
   const find = (root, name) => { for (const n of root.querySelectorAll('*')) { if (n.localName === name) return n; if (n.shadowRoot) { const f = find(n.shadowRoot, name); if (f) return f; } } return null; };
   let on = false, btn = null;
   const makeButton = () => {
@@ -396,17 +401,17 @@ customElements.whenDefined('hacasa-nova').then((C) => {
     window.__hcnMenuBtn = btn;
   };
   setInterval(() => {
+    const sb = find(document, 'ha-sidebar');
+    if (sb && sb.shadowRoot && !sideApplied.has(sb.shadowRoot)) { sideApplied.add(sb.shadowRoot); sb.shadowRoot.adoptedStyleSheets = [...sb.shadowRoot.adoptedStyleSheets, sideSheet]; }
     const want = location.pathname.startsWith(PATH) && !/[?&]header=1/.test(location.search);
-    if (want !== on) {
-      on = want; sheet.replaceSync(on ? CSS : '');
-      window.dispatchEvent(new CustomEvent('hass-kiosk-mode', { detail: { enable: on } }));
-    }
+    if (want !== on) { on = want; sheet.replaceSync(on ? CSS : ''); }
     if (!btn) makeButton();
     if (!on) { btn.style.display = 'none'; return; }
     const root = find(document, 'hui-root');
     if (root && root.shadowRoot && !applied.has(root.shadowRoot)) { applied.add(root.shadowRoot); root.shadowRoot.adoptedStyleSheets = [...root.shadowRoot.adoptedStyleSheets, sheet]; }
+    if (!narrow.matches) { btn.style.display = 'none'; return; }
     const el = find(document, 'hacasa-nova');
-    const busy = el && (el.popup || el.drawer || el.idle || el.__doorModal || el._hcnS);   // _hcnS: room-preview scrubbing   // shown on rooms AND pages (sensors, energy, settings, ...)
+    const busy = el && (el.popup || el.drawer || el.idle || el.__doorModal || el._hcnS);   // _hcnS: room-preview scrubbing
     btn.style.display = busy ? 'none' : 'flex';
   }, 400);
 })();
