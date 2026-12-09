@@ -1,17 +1,17 @@
-/* HaCasa extras (auto room + confirm before turning off the circuit breaker). Auto room: opens the room tab that matches what is happening.
- * Runs only on the HaCasa dashboard (/hacasa-nova). It picks the device-defined room once when you open (or return to) the dashboard,
+/* Aether Opaline extras (auto room + confirm before turning off the circuit breaker). Auto room: opens the room tab that matches what is happening.
+ * Runs only on the Aether Opaline dashboard (/aether-opaline). It picks the device-defined room once when you open (or return to) the dashboard,
  * then leaves you alone: browsing by hand and closing a card popup never yank you back. Only two things re-assert the device room:
  * leaving and re-entering the dashboard, or sitting over 2 minutes on a page the devices disagree with.
  * Priority: Bathroom (door closed + phone in use) > Living room (TV on) > Bedroom (projector / sexy time / morning light) > Office (worktime) > Home. */
 (() => {
-  const DASH = '/hacasa-nova';
+  const DASH = '/aether-opaline';
   window.__hcnAutoRoom = true;
   const ROOM = { bathroom: '#/bathroom', living: '#/living-room', bedroom: '#/bedroom', office: '#/office', home: '#/' };
   const STALE_MS = 120000;                                    // 2 min on a "wrong" page before auto-switching
   const HASH2ROOM = { '#/bathroom': 'bathroom', '#/living-room': 'living', '#/bedroom': 'bedroom', '#/office': 'office' };
   const currentRoom = () => HASH2ROOM[location.hash] || 'home';
-  const findHacasa = () => {
-    const walk = (root) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'hacasa-nova') return n; if (n.shadowRoot) { const f = walk(n.shadowRoot); if (f) return f; } } return null; };
+  const findAetherOpaline = () => {
+    const walk = (root) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'aether-opaline') return n; if (n.shadowRoot) { const f = walk(n.shadowRoot); if (f) return f; } } return null; };
     return walk(document);
   };
   const NAME = { bathroom: 'Bathroom', living: 'Living room', bedroom: 'Bedroom', office: 'Office', home: 'Home' };
@@ -54,21 +54,21 @@
       if (!h || !h.states) return;
       entered = true; wrongSince = 0;
       go(target(h).room);
-      window.__hcnRoomPicked = true;            // HaCasa's first-load spinner waits for this
+      window.__hcnRoomPicked = true;            // Aether Opaline's first-load spinner waits for this
       return;
     }
     if (!h || !h.states) return;
     const want = target(h).room;
     if (currentRoom() === want) { wrongSince = 0; return; }      // already where the devices say — leave the user alone
-    const el = findHacasa();
+    const el = findAetherOpaline();
     if ((el && el.popup) || el?.__doorModal) { wrongSince = 0; return; }   // popup / door modal open: pause the stale clock
     if (!wrongSince) wrongSince = Date.now();
     if (Date.now() - wrongSince >= STALE_MS) { wrongSince = 0; go(want); }
   }, 400);
 })();
 
-/* "Are you sure?" before turning a guarded switch off from HaCasa (card, popup, quick action).
- * Wraps HaCasa's own service-call method at runtime, so the vendor file stays untouched. */
+/* "Are you sure?" before turning a guarded switch off from Aether Opaline (card, popup, quick action).
+ * Wraps Aether Opaline's own service-call method at runtime, so the vendor file stays untouched. */
 (() => {
   // entity -> what to ask, and when. `when: 'on'` asks before turning it OFF, `when: 'off'` asks before turning it ON.
   const GUARD = {
@@ -96,9 +96,9 @@
     });
   }
 
-  window.__hcAsk = window.__hcAsk || ask;   // same dialog for other HaCasa extras (e.g. the door modal's Unlock)
+  window.__hcAsk = window.__hcAsk || ask;   // same dialog for other Aether Opaline extras (e.g. the door modal's Unlock)
 
-  customElements.whenDefined('hacasa-nova').then((C) => {
+  customElements.whenDefined('aether-opaline').then((C) => {
     if (C.prototype.__guarded) return; C.prototype.__guarded = true;
     const orig = C.prototype.call;
     C.prototype.call = async function (domain, service, data) {
@@ -120,7 +120,7 @@
 
 /* Desktop: show the cards wrapped underneath each other (like on a phone) instead of one row that scrolls sideways. */
 (() => {
-  const CSS = `/* Room changes: HaCasa slides the title and cards up from below (the up-and-down jiggle). Make every entrance a plain fade. */
+  const CSS = `/* Room changes: Aether Opaline slides the title and cards up from below (the up-and-down jiggle). Make every entrance a plain fade. */
   @keyframes rise{from{opacity:0}to{opacity:1}}
   @keyframes up{from{opacity:0}to{opacity:1}}
   @keyframes upT{from{opacity:0}to{opacity:1}}
@@ -138,13 +138,13 @@
     /* space between the title / notification line and the cards */
     .title{padding-bottom:38px !important}
     .strip>.card{min-width:0 !important;max-width:none !important;width:100% !important;margin:0 !important;grid-column:auto !important;justify-self:stretch !important}
-    /* inside a dashboard, the card wrapper forces display:block on HaCasa, which beats HaCasa's own phone layout (a flex column).
+    /* inside a dashboard, the card wrapper forces display:block on Aether Opaline, which beats Aether Opaline's own phone layout (a flex column).
        Without the column the card list is never limited in height, so it cannot scroll. Restore the column. */
     :host(.in-card){display:flex !important;flex-direction:column !important;height:100% !important;overflow:hidden !important;touch-action:pan-y !important}
     /* Two layers: the room title stays where it is (underneath), the card list is its own scroll layer on top of it.
        The card list covers the whole screen but starts just below the title (--hc-title-b, measured by the script below);
        scrolling up slides the cards over the title's space while the title fades out. */
-    /* relative (for the layer order) would switch on HaCasa's desktop offsets (top:44%, left/right) - cancel them */
+    /* relative (for the layer order) would switch on Aether Opaline's desktop offsets (top:44%, left/right) - cancel them */
     .title{position:relative !important;z-index:1;top:auto !important;left:auto !important;right:auto !important;bottom:auto !important;transform:none !important}
     .strip{position:absolute !important;left:0 !important;right:0 !important;top:0 !important;bottom:0 !important;z-index:2 !important;
       flex:none !important;height:auto !important;min-height:0 !important;overflow-x:hidden !important;overflow-y:auto !important;
@@ -193,7 +193,7 @@
   const seen = new WeakSet(), wheel = new WeakSet();
   const walk = (root, out) => {
     for (const el of root.querySelectorAll('*')) {
-      if (el.localName === 'hacasa-nova') out.push(el);
+      if (el.localName === 'aether-opaline') out.push(el);
       if (el.shadowRoot) walk(el.shadowRoot, out);
     }
     return out;
@@ -210,12 +210,12 @@
     if (el.style.getPropertyValue('--strip-max') !== max + 'px') el.style.setProperty('--strip-max', max + 'px');
   };
   setInterval(() => {
-    if (!location.pathname.startsWith('/hacasa-nova')) return;
+    if (!location.pathname.startsWith('/aether-opaline')) return;
     for (const el of walk(document, [])) {
       const sr = el.shadowRoot; if (!sr) continue;
       if (!seen.has(sr)) { seen.add(sr); sr.adoptedStyleSheets = [...sr.adoptedStyleSheets, sheet]; }
       fit(el, sr);
-      // HaCasa turns the mouse wheel into a sideways scroll on desktop; with wrapped cards let the wheel scroll the cards up/down instead.
+      // Aether Opaline turns the mouse wheel into a sideways scroll on desktop; with wrapped cards let the wheel scroll the cards up/down instead.
       const strip = sr.querySelector('.strip');
       if (strip && !wheel.has(strip)) {
         wheel.add(strip);
@@ -225,17 +225,17 @@
   }, 700);
 })();
 
-/* Phones: swipe left / right anywhere on the cards to move to the next / previous room (HaCasa only does this outside the cards). */
+/* Phones: swipe left / right anywhere on the cards to move to the next / previous room (Aether Opaline only does this outside the cards). */
 (() => {
   const BLOCK = ['vslider', 'rail', 'slider', 'shield', 'overlay', 'popup', 'settings', 'ecard'];
   let sw = null;
   addEventListener('pointerdown', (e) => {
     sw = null;
-    if (e.pointerType !== 'touch' || innerWidth > 900 || !location.pathname.startsWith('/hacasa-nova')) return;
+    if (e.pointerType !== 'touch' || innerWidth > 900 || !location.pathname.startsWith('/aether-opaline')) return;
     const p = e.composedPath();
-    if (!p.some((n) => n.classList && n.classList.contains('strip'))) return;                 // outside the cards HaCasa handles it
+    if (!p.some((n) => n.classList && n.classList.contains('strip'))) return;                 // outside the cards Aether Opaline handles it
     if (p.some((n) => n.localName === 'input' || (n.classList && BLOCK.some((c) => n.classList.contains(c))))) return;
-    const el = p.find((n) => n.localName === 'hacasa-nova'); if (!el) return;
+    const el = p.find((n) => n.localName === 'aether-opaline'); if (!el) return;
     sw = { x: e.clientX, y: e.clientY, t: Date.now(), el };
   }, true);
   addEventListener('pointerup', (e) => {
@@ -248,8 +248,8 @@
 })();
 
 /* Swiping left / right wraps around: past the last room comes Home again, and before Home comes the last room.
-   (HaCasa's own swipe stops at both ends.) The page dots that used to sit above the cards are gone. */
-customElements.whenDefined('hacasa-nova').then((C) => {
+   (Aether Opaline's own swipe stops at both ends.) The page dots that used to sit above the cards are gone. */
+customElements.whenDefined('aether-opaline').then((C) => {
   if (C.prototype.__circularSwipe) return; C.prototype.__circularSwipe = true;
   C.prototype.swipe = function (dir) {
     const pages = [null, ...(this.rooms || [])];
@@ -267,8 +267,8 @@ customElements.whenDefined('hacasa-nova').then((C) => {
    - the bottom bar hides while scrolling down and comes back as soon as you scroll up (always shown at the top). */
 (() => {
   const hooked = new WeakSet();
-  const deepAll = (root, out) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'hacasa-nova') out.push(n); if (n.shadowRoot) deepAll(n.shadowRoot, out); } return out; };
-  const state = new WeakMap();                      // hacasa-nova -> { sc, last, title, ro }
+  const deepAll = (root, out) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'aether-opaline') out.push(n); if (n.shadowRoot) deepAll(n.shadowRoot, out); } return out; };
+  const state = new WeakMap();                      // aether-opaline -> { sc, last, title, ro }
   const NAV_BOTTOM = 66;                            // bottom of the top pills (plus the safe area)
   const setBar = (el, hide) => { if (el.classList.contains('hc-barhide') !== hide) el.classList.toggle('hc-barhide', hide); };
   const setVar = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
@@ -325,7 +325,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
     if (Math.abs(d) > 6 || y <= 8) st.last = y;
   };
   const tick = () => {
-    if (!location.pathname.startsWith('/hacasa-nova')) return;
+    if (!location.pathname.startsWith('/aether-opaline')) return;
     for (const el of deepAll(document, [])) {
       const sr = el.shadowRoot; if (!sr) continue;
       if (!hooked.has(sr)) {
@@ -367,8 +367,8 @@ customElements.whenDefined('hacasa-nova').then((C) => {
 })();
 
 /* Hide cards whose device is unavailable, in every room (and on the Home page). They come back by themselves when the device does.
- * Wraps HaCasa's "is this card hidden by a condition" check. Edit mode still lists everything. */
-customElements.whenDefined('hacasa-nova').then((C) => {
+ * Wraps Aether Opaline's "is this card hidden by a condition" check. Edit mode still lists everything. */
+customElements.whenDefined('aether-opaline').then((C) => {
   if (C.prototype.__hideUnavail) return; C.prototype.__hideUnavail = true;
   const orig = C.prototype.condHiddenCard;
   C.prototype.condHiddenCard = function (key) {
@@ -377,13 +377,13 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   };
 });
 
-/* Home (HaCasa) dashboard: no native top bar (menu button, title, search / chat / edit). Only HaCasa's own navbar stays.
+/* Home (Aether Opaline) dashboard: no native top bar (menu button, title, search / chat / edit). Only Aether Opaline's own navbar stays.
  * On phones (where the sidebar is a slide-in drawer) a white hamburger button, no background, sits at the top left and opens it.
  * Add ?header=1 to the URL to bring the top bar back (e.g. to edit the dashboard).
  * Everywhere: the hamburger inside the sidebar itself is hidden (it only collapsed the docked sidebar); on desktop the whole
  * sidebar header row is hidden too, so the first item is the Home dashboard. */
 (() => {
-  const PATH = '/hacasa-nova';
+  const PATH = '/aether-opaline';
   const sheet = new CSSStyleSheet(), applied = new WeakSet();
   const CSS = ':host{--header-height:0px !important} .header{display:none !important} hui-view-container{padding-top:var(--safe-area-inset-top,0px) !important}';
   const sideSheet = new CSSStyleSheet(), sideApplied = new WeakSet();
@@ -410,20 +410,20 @@ customElements.whenDefined('hacasa-nova').then((C) => {
     const root = find(document, 'hui-root');
     if (root && root.shadowRoot && !applied.has(root.shadowRoot)) { applied.add(root.shadowRoot); root.shadowRoot.adoptedStyleSheets = [...root.shadowRoot.adoptedStyleSheets, sheet]; }
     if (!narrow.matches) { btn.style.display = 'none'; return; }
-    const el = find(document, 'hacasa-nova');
+    const el = find(document, 'aether-opaline');
     const busy = el && (el.popup || el.drawer || el.idle || el.__doorModal || el._hcnS);   // _hcnS: room-preview scrubbing
     btn.style.display = busy ? 'none' : 'flex';
   }, 400);
 })();
 
-/* "Main door" tile (a HaCasa template card, whose icon and colours can't be templated):
+/* "Main door" tile (a Aether Opaline template card, whose icon and colours can't be templated):
    icon = door open / closed and locked (handle lifted or dead bolt turned) / closed; red background when the
    door has been open for over a minute. The label (who did the last action, and when) is the card's own template. */
 (() => {
   const NAME = 'Main door', LEFT_OPEN_MS = 60000;
-  const find = (root, out) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'hacasa-nova') out.push(n); if (n.shadowRoot) find(n.shadowRoot, out); } return out; };
+  const find = (root, out) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'aether-opaline') out.push(n); if (n.shadowRoot) find(n.shadowRoot, out); } return out; };
   setInterval(() => {
-    if (!location.pathname.startsWith('/hacasa-nova')) return;
+    if (!location.pathname.startsWith('/aether-opaline')) return;
     const hass = document.querySelector('home-assistant')?.hass; if (!hass) return;
     // Door state comes from the lock (pushed live); the door contact sensor was removed.
     const st = hass.states['sensor.hallway_smart_lock_s2_status'];
@@ -443,14 +443,14 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   }, 1000);
 })();
 
-/* Back button closes a HaCasa popup and stays on the current page.
- * HaCasa popups (tap a card) are only a property, not a browser-history entry, while every room change (swipe, dots, auto room)
+/* Back button closes a Aether Opaline popup and stays on the current page.
+ * Aether Opaline popups (tap a card) are only a property, not a browser-history entry, while every room change (swipe, dots, auto room)
  * is one (#/room). So Back with a popup open went to the previous room (e.g. Living room, picked by auto room while the TV is on)
  * instead of closing the popup. Now opening a popup adds a history entry for the same URL: Back removes it and closes the popup.
  * Closing the popup another way (X, tap outside) removes that entry again, so the next Back still goes to the previous room. */
-customElements.whenDefined('hacasa-nova').then((C) => {
+customElements.whenDefined('aether-opaline').then((C) => {
   if (C.prototype.__popupBack) return; C.prototype.__popupBack = true;
-  let open = null;          // the hacasa-nova element whose popup owns the current history entry
+  let open = null;          // the aether-opaline element whose popup owns the current history entry
   let selfBack = false;     // we called history.back() ourselves: ignore that popstate
   const orig = C.prototype.updated;
   C.prototype.updated = function (changed) {
@@ -736,12 +736,12 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   if (!customElements.get('main-door-modal-card')) customElements.define('main-door-modal-card', MainDoorModalCard);
 })();
 
-/* Main door tile -> native HaCasa modal instead of navigating to the /lovelace/lock subview.
- * The subview and main-door-card.js are untouched. We reuse HaCasa's own .overlay/.popup DOM
+/* Main door tile -> native Aether Opaline modal instead of navigating to the /lovelace/lock subview.
+ * The subview and main-door-card.js are untouched. We reuse Aether Opaline's own .overlay/.popup DOM
  * inside its shadow root (identical glass border/background to any card-details popup) and mount
  * our <main-door-modal-card> copy (day picker + original-style activity timeline), with the live hass. Closes on backdrop, the X,
  * and phone Back; the URL/room never changes. */
-customElements.whenDefined('hacasa-nova').then((C) => {
+customElements.whenDefined('aether-opaline').then((C) => {
   const P = C.prototype;
   if (P.__doorModalInit) return; P.__doorModalInit = true;
   let overlay = null, selfBack = false, obs = null;
@@ -774,13 +774,13 @@ customElements.whenDefined('hacasa-nova').then((C) => {
     });
     el.shadowRoot.appendChild(overlay);
     el.__doorModal = true;
-    // Lift the whole HaCasa layer above outer mobile page/view indicators while the modal is up.
-    // Restored on close. Overlay itself also raised above HaCasa's toast(70)/offline(80) layers.
+    // Lift the whole Aether Opaline layer above outer mobile page/view indicators while the modal is up.
+    // Restored on close. Overlay itself also raised above Aether Opaline's toast(70)/offline(80) layers.
     overlay.style.zIndex = '9999';
     el.__doorModalPrevZ = el.style.zIndex;
     el.style.zIndex = '9999';
     history.pushState({ ...(history.state || {}), hcDoorModal: true }, '');
-    obs = new MutationObserver(() => {                       // re-mount if HaCasa re-renders
+    obs = new MutationObserver(() => {                       // re-mount if Aether Opaline re-renders
       if (overlay && !overlay.isConnected) el.shadowRoot.appendChild(overlay);
       else if (!overlay && obs) { obs.disconnect(); obs = null; }
     });
@@ -789,7 +789,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
 
   const origGoPath = P.goPath;
   P.goPath = function (path) {
-    if (typeof path === 'string' && /^\/(?:lovelace\/)?lock$/.test(path) && location.pathname.startsWith('/hacasa-nova')) {
+    if (typeof path === 'string' && /^\/(?:lovelace\/)?lock$/.test(path) && location.pathname.startsWith('/aether-opaline')) {
       open(this); return;
     }
     return origGoPath.apply(this, arguments);
@@ -801,7 +801,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   });
 });
 
-/* Shower water: a HaCasa-native modal with one outside input and one water slider per season.
+/* Shower water: a Aether Opaline-native modal with one outside input and one water slider per season.
  * Opened by the Bathroom card's /shower-dhw tap. Built from the Main door modal pattern. */
 (() => {
   const CHEV = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2250%22%20height%3D%2250%22%20viewBox%3D%220%200%2050%2050%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.80%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%0A%20%20%3Cpath%20d%3D%22M19%2011l14%2014-14%2014%22%2F%3E%0A%3C%2Fsvg%3E';
@@ -911,7 +911,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
 
     _call(domain, service, data) {
       try { return this._hass?.callService?.(domain, service, data); }
-      catch (e) { console.warn('[hacasa-nova] shower water service failed', domain, service, e); }
+      catch (e) { console.warn('[aether-opaline] shower water service failed', domain, service, e); }
     }
 
     _paintOutside(v) {
@@ -1024,7 +1024,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   }
   if (!customElements.get('shower-dhw-modal-card')) customElements.define('shower-dhw-modal-card', ShowerDhwModalCard);
 
-  customElements.whenDefined('hacasa-nova').then((C) => {
+  customElements.whenDefined('aether-opaline').then((C) => {
     const P = C.prototype;
     if (P.__showerModalInit) return; P.__showerModalInit = true;
     let overlay = null, selfBack = false, obs = null, tick = null, navStyle = null;
@@ -1082,7 +1082,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
 
     const origGoPath = P.goPath;
     P.goPath = function (path) {
-      if (typeof path === 'string' && path === '/shower-dhw' && location.pathname.startsWith('/hacasa-nova')) {
+      if (typeof path === 'string' && path === '/shower-dhw' && location.pathname.startsWith('/aether-opaline')) {
         open(this); return;
       }
       return origGoPath.apply(this, arguments);
@@ -1096,7 +1096,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
 })();
 
 /* Phones: every card whose entity is active becomes full width and moves first.
- * HaCasa builds cards in its own shadow root, so this adds a scoped stylesheet there and
+ * Aether Opaline builds cards in its own shadow root, so this adds a scoped stylesheet there and
  * toggles a class on the matching card (or its edit wrapper). Per-card
  * wideOnMobileWhenOn accepts true (always wide), false (never wide) or if
  * (compare an entity state); light cards stay small unless a true result says
@@ -1106,7 +1106,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   if (window.__hcPhoneWideLive) return;
   window.__hcPhoneWideLive = true;
 
-  const DASH = '/hacasa-nova';
+  const DASH = '/aether-opaline';
   const CLASS = 'hc-wide-live';
   const ON_STATES = new Set(['on', 'playing', 'open', 'home', 'active']);
   const DOOR = 'binary_sensor.bathroom_door';
@@ -1125,7 +1125,7 @@ customElements.whenDefined('hacasa-nova').then((C) => {
   const keysByNode = new WeakMap();
   const find = (root, out) => {
     for (const n of root.querySelectorAll('*')) {
-      if (n.localName === 'hacasa-nova') out.push(n);
+      if (n.localName === 'aether-opaline') out.push(n);
       if (n.shadowRoot) find(n.shadowRoot, out);
     }
     return out;

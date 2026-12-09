@@ -1,7 +1,7 @@
 /*
- * Guest-mode long-press modal for the HaCasa dashboard.
+ * Guest-mode long-press modal for the Aether Opaline dashboard.
  *
- * Hold the "Toggle guest mode" card to open a native HaCasa-style popup instead
+ * Hold the "Toggle guest mode" card to open a native Aether Opaline-style popup instead
  * of Home Assistant's generic more-info dialog. The popup lists everything
  * guest mode changes, grouped by room, with an icon, name and status.
  * User-added rows are stored in HA frontend user data under a private key.
@@ -12,7 +12,7 @@
   if (window.__hcGuestModalInstalled) return;
   window.__hcGuestModalInstalled = true;
 
-  const DASH = '/hacasa-nova';
+  const DASH = '/aether-opaline';
   const GUEST = 'input_boolean.is_guest';
   const STORE_KEY = 'hc_guest_mode_items';
 
@@ -602,7 +602,7 @@
 
   const walk = (root, out) => {
     for (const n of root.querySelectorAll('*')) {
-      if (n.localName === 'hacasa-nova') out.push(n);
+      if (n.localName === 'aether-opaline') out.push(n);
       if (n.shadowRoot) walk(n.shadowRoot, out);
     }
     return out;
@@ -743,7 +743,7 @@
     P.__hcGuestPopupAccessor = true;
   };
 
-  customElements.whenDefined('hacasa-nova').then((C) => {
+  customElements.whenDefined('aether-opaline').then((C) => {
     const P = C.prototype;
     wrapPopupAccessor(P);
     if (!P.__hcGuestModalPopup) {
