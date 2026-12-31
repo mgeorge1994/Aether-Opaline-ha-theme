@@ -25,7 +25,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 DOMAIN = "aether_opaline"
-VERSION = "3.0.268"
+VERSION = "3.0.269"
 _LOGGER = logging.getLogger(__name__)
 _HERE = Path(__file__).parent
 _BASE = "/aether_opaline"
