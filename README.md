@@ -8,6 +8,9 @@ A transparent, frosted-glass theme for Home Assistant with a rotating gradient b
 - **Dashboard scripts**, registered as Lovelace resources: the `aether-opaline` card, auto-room, energy charts
   (`hcn-energy-chart`), guest-mode modal and TV navigation.
 
+The extra cards and modals in `www/` are not installed by the integration: copy the ones you want to `/config/www` and add
+them as resources (`/local/<file>`). They contain the entity ids of the author's home, so adapt them first.
+
 ## Requirements
 - `frontend: themes: !include_dir_merge_named themes` in `configuration.yaml` (usual themes setup).
 - Dashboards in storage mode (the default).
