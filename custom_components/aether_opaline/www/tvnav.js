@@ -12,7 +12,13 @@
   /* TV only: this file is also registered as a normal Lovelace resource, so
      without this guard it hid the mouse cursor and the Menu button in every
      desktop/mobile browser. Samsung Tizen TVs only. */
-  if (!/Tizen|SMART-?TV/i.test(navigator.userAgent)) {
+  /* Also the Android TV projector: the Companion app (no touchscreen) gets the same
+     remote/focus navigation. localStorage ha_tv_nav=1 forces it on, =0 forces it off. */
+  var ua = navigator.userAgent;
+  var forced = null;
+  try { forced = localStorage.getItem('ha_tv_nav'); } catch (e) {}
+  var androidTvApp = /Android/i.test(ua) && /HomeAssistant/i.test(ua) && !(navigator.maxTouchPoints > 0);
+  if (forced === '0' || (forced !== '1' && !/Tizen|SMART-?TV/i.test(ua) && !androidTvApp)) {
     return;
   }
 
@@ -48,7 +54,7 @@
   /* A slightly larger single gray ring. Negative offset keeps it INSIDE the
      element so the top edge is not clipped by the dashboard's overflow rules. */
   var RING_OUTLINE = '4px solid rgba(190,198,206,0.95)';
-  var TOP_RING_OUTLINE = '6px solid rgba(190,198,206,0.2)';
+  var TOP_RING_OUTLINE = '6px solid #ffffff';
   var RING_OFFSET = '-4px';
   var TOP_RING_OFFSET = '-6px';
 
@@ -65,6 +71,8 @@
     'nav.nav a[data-ha-tv-focused="1"] {' +
     'outline: ' + TOP_RING_OUTLINE + ' !important;' +
     'outline-offset: ' + TOP_RING_OFFSET + ' !important;' +
+    'background: rgba(255,255,255,0.32) !important;' +
+    'border-radius: 12px !important;' +
     'box-shadow: none !important;' +
     '}';
 

@@ -10,10 +10,13 @@
     "frontend",
     "lovelace"
   ],
+  "after_dependencies": [
+    "recorder"
+  ],
   "documentation": "https://github.com/mgeorge1994/Aether-Opaline-ha-theme",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/mgeorge1994/Aether-Opaline-ha-theme/issues",
   "single_config_entry": true,
-  "version": "3.0.0"
+  "version": "3.0.12"
 }

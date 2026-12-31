@@ -45,7 +45,8 @@
 
   const BASE = PAUSED.map((x) => ({ ...x, mode: 'paused' }))
     .concat(OVERRIDDEN.map((x) => ({ ...x, mode: 'override' })));
-  const ROOM_ORDER = ['Bathroom', 'Living Room'];
+  const ROOM_ORDER = ['Bathroom', 'Living Room', 'Home'];
+  const ROOM_ICONS = { 'Bathroom': 'mdi:bathtub', 'Living Room': 'mdi:sofa', 'Home': 'mdi:home' };
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -149,6 +150,11 @@
       sr0.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.closest?.('[data-newname]')) sr0.querySelector('[data-creategroup]')?.click();
       });
+      this.shadowRoot.addEventListener('hcn-tab', (e) => {
+        this._room = e.detail.id;
+        this._lastKey = this._key();   // drawn here: the next hass update must not draw again and cut off the tab animation
+        this._render();
+      });
       this.shadowRoot.addEventListener('click', (e) => {
         if (this._suppress && Date.now() < this._suppress) { e.stopPropagation(); return; }
         const gh = e.target.closest?.('[data-grp]');
@@ -169,12 +175,6 @@
         }
         if (e.target.closest?.('[data-close]')) {
           this.dispatchEvent(new CustomEvent('hc-guest-close', { bubbles: true, composed: true }));
-          return;
-        }
-        if (e.target.closest?.('[data-room]')) {
-          this._room = e.target.closest('[data-room]').dataset.room;
-          this._lastKey = '';
-          this._render();
           return;
         }
         if (e.target.closest?.('[data-add]')) {
@@ -341,16 +341,12 @@
       const items = this._items().filter((x) => x.room === this._room);
       this.shadowRoot.innerHTML = `<style>
         :host{display:flex;flex-direction:column;min-height:0;color:#fff;font-family:"Hanken Grotesk",Roboto,system-ui,sans-serif}
-        .hint,.top,.nav,.hint2{flex:none}
+        .hint,.top,hcn-tabs,.hint2{flex:none}
         .list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
         .hint{margin:2px 0 10px;font-size:11px;letter-spacing:.3px;color:var(--fg-3,rgba(255,255,255,.55))}
         .top{display:flex;justify-content:flex-end;margin:0 0 8px}
         .add{height:30px;padding:0 12px;border:1px solid var(--line,rgba(255,255,255,.18));border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;cursor:pointer}
         .add:hover{background:rgba(255,255,255,.18)}
-        .nav{display:flex;width:100%;margin:14px 0 12px}
-        .tabs{display:flex;width:100%;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line,rgba(255,255,255,.18));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-        .tabs button{flex:1;height:30px;padding:0 8px;border:0;border-radius:999px;background:none;color:var(--fg-2,rgba(255,255,255,.72));font:inherit;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;cursor:pointer}
-        .tabs button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
         .row{display:grid;grid-template-columns:26px minmax(0,1fr) auto 24px;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
         .ic{font-size:20px;color:var(--fg-2,rgba(255,255,255,.78))}
         .nm{font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
@@ -378,14 +374,15 @@
         .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         .none{padding:18px 4px;font-size:12px;color:var(--fg-3,rgba(255,255,255,.55))}
       </style>
-      <div class="hint">Guest mode is <b>${on ? 'ON' : 'OFF'}</b> · ${items.length} item${items.length === 1 ? '' : 's'} in ${esc(this._room)}</div>
       <div class="top"><button class="add" data-add>+ Add item</button></div>
-      <div class="nav"><div class="tabs">${rooms.map((r) => `<button data-room="${esc(r)}" class="${r === this._room ? 'on' : ''}">${esc(r)}</button>`).join('')}</div></div>
+      <hcn-tabs type="main" style="--hcn-tabs-gap:14px" tabs='${esc(JSON.stringify(rooms.map((r) => ({ id: r, label: r, icon: ROOM_ICONS[r] || 'mdi:door' }))))}' active="${esc(this._room)}"></hcn-tabs>
       <div class="hint2">Hold a row to link it to a group.</div>
       <div class="list">${this._menu ? this._menuHtml() : (items.length ? this._listHtml(items, on) : '<div class="none">Nothing listed for this room yet. Use + Add item.</div>')}</div>`;
     }
   }
 
+  // what can be added to the list (the shared tab bar, hcn-ui-components.js)
+  const CHOOSER_TABS = [{ id: 'entity', label: 'Entity' }, { id: 'device', label: 'Device' }, { id: 'automation', label: 'Automation' }];
   class HcGuestChooserCard extends HTMLElement {
     constructor() {
       super();
@@ -414,6 +411,13 @@
       if (this._bound) return;
       this._bound = true;
       const sr = this.shadowRoot;
+      sr.addEventListener('hcn-tab', (e) => {
+        this._type = e.detail.id;
+        this._group = '';
+        this._selected = null;
+        this._room = '';
+        this._render();
+      });
       sr.addEventListener('input', (e) => {
         if (e.target.closest?.('[data-newgroup]')) { this._newGroup = e.target.value; return; }
         if (e.target.closest?.('[data-search]')) {
@@ -427,15 +431,6 @@
         this._updateConfirm();
       });
       sr.addEventListener('click', (e) => {
-        const t = e.target.closest?.('[data-type]');
-        if (t) {
-          this._type = t.dataset.type;
-          this._group = '';
-          this._selected = null;
-          this._room = '';
-          this._render();
-          return;
-        }
         const p = e.target.closest?.('[data-pick]');
         if (p) {
           this._selected = this._entriesCache[Number(p.dataset.pick)] || null;
@@ -502,10 +497,8 @@
       if (!this.shadowRoot) return;
       const areas = areaOptions(this._hass);
       this.shadowRoot.innerHTML = `<style>
-        :host{display:block;color:#fff;font-family:"Hanken Grotesk",Roboto,system-ui,sans-serif}
-        .tabs{display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line,rgba(255,255,255,.18));margin-bottom:10px}
-        .tabs button{flex:1;height:28px;border:0;border-radius:999px;background:none;color:var(--fg-2,rgba(255,255,255,.72));font:inherit;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
-        .tabs button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+        :host{display:flex;flex-direction:column;flex:1;min-height:0;color:#fff;font-family:"Hanken Grotesk",Roboto,system-ui,sans-serif}
+        .form{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
         input[type=search],select{width:100%;box-sizing:border-box;height:34px;padding:0 10px;border:1px solid var(--line,rgba(255,255,255,.18));border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:12px;outline:none}
         input[type=search]::placeholder{color:var(--fg-3,rgba(255,255,255,.45))}
         select option{color:#1d1d1f}
@@ -523,17 +516,14 @@
         @keyframes mq{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(var(--sh,0px))}}
         .pick .id{font-size:10px;color:var(--fg-3,rgba(255,255,255,.45))}
         .empty{padding:14px;font-size:11px;color:var(--fg-3,rgba(255,255,255,.55))}
-        .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+        .actions{order:5;flex:none;display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
         .actions button{height:32px;padding:0 14px;border-radius:999px;font:inherit;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
         .cancel{border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.08);color:#fff}
         .ok{border:0;background:rgba(255,255,255,.9);color:#1d1d1f}
         .ok:disabled{opacity:.35;cursor:default}
       </style>
-      <div class="tabs">
-        <button data-type="entity" class="${this._type === 'entity' ? 'on' : ''}">Entity</button>
-        <button data-type="device" class="${this._type === 'device' ? 'on' : ''}">Device</button>
-        <button data-type="automation" class="${this._type === 'automation' ? 'on' : ''}">Automation</button>
-      </div>
+      <hcn-tabs type="main" tabs='${esc(JSON.stringify(CHOOSER_TABS))}' active="${this._type}"></hcn-tabs>
+      <div class="form">
       <input type="search" data-search placeholder="Search by name or entity id" value="${esc(this._term)}">
       <div class="list" data-list></div>
       <div class="field"><div class="lbl">Room</div>
@@ -543,6 +533,7 @@
       <div class="field"><div class="lbl">Group (optional)</div>
         <select data-group><option value="">No group</option>${this._groupNames().map((g) => `<option value="${esc(g)}" ${g === this._group ? 'selected' : ''}>${esc(g)}</option>`).join('')}<option value="__new__" ${this._group === '__new__' ? 'selected' : ''}>+ Create new group…</option></select>
         <input type="search" data-newgroup placeholder="New group name" value="${esc(this._newGroup || '')}" style="margin-top:6px;${this._group === '__new__' ? '' : 'display:none'}">
+      </div>
       </div>
       <div class="actions"><button class="cancel" data-chooser-close>Cancel</button><button class="ok" data-confirm disabled>Add</button></div>`;
       this._renderList();
@@ -598,7 +589,7 @@
   if (!customElements.get('hc-guest-modal-card')) customElements.define('hc-guest-modal-card', HcGuestModalCard);
   if (!customElements.get('hc-guest-chooser-card')) customElements.define('hc-guest-chooser-card', HcGuestChooserCard);
 
-  let overlay = null, chooser = null, hostRef = null, obs = null, tick = null, navStyle = null, selfBack = false;
+  let chooser = null, hostRef = null;
 
   const walk = (root, out) => {
     for (const n of root.querySelectorAll('*')) {
@@ -619,30 +610,12 @@
     chooser = null;
   };
 
-  const close = () => {
-    closeChooser();
-    if (!overlay) return;
-    clearInterval(tick); tick = null;
-    const host = overlay.__host;
-    overlay.remove(); overlay = null;
-    if (navStyle) { navStyle.remove(); navStyle = null; }
-    if (host) {
-      host.classList.remove('hc-guest-open');
-      host.__guestModal = false;
-      if (host.__guestPrevZ !== undefined) { host.style.zIndex = host.__guestPrevZ; delete host.__guestPrevZ; }
-    }
-    if (obs) { obs.disconnect(); obs = null; }
-    hostRef = null;
-    if (history.state?.hcGuestModal) { selfBack = true; history.back(); }
-  };
-
-  const openChooser = (hass) => {
+  const openChooser = (hass, card) => {
     if (chooser || !hostRef?.shadowRoot) return;
-    const card = overlay?.querySelector('hc-guest-modal-card');
     chooser = document.createElement('div');
     chooser.className = 'overlay';
     chooser.style.zIndex = '10000';
-    chooser.innerHTML = '<div class="popup" style="box-sizing:border-box;width:440px;height:540px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);min-width:0;overflow:auto"><h2>Add to guest-mode list <span class="hb"><button data-chooser-close title="Close"><ha-icon icon="mdi:close"></ha-icon></button></span></h2><hc-guest-chooser-card></hc-guest-chooser-card></div>';
+    chooser.innerHTML = '<div class="popup" style="box-sizing:border-box;width:440px;height:620px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);min-width:0;overflow:hidden;display:flex;flex-direction:column"><h2>Add to guest-mode list <span class="hb"><button data-chooser-close title="Close"><ha-icon icon="mdi:close"></ha-icon></button></span></h2><hc-guest-chooser-card></hc-guest-chooser-card></div>';
     const c = chooser.querySelector('hc-guest-chooser-card');
     c.hass = hass;
     c.groupsFor = (room) => card?.existingGroups(room) || [];
@@ -654,51 +627,24 @@
     hostRef.shadowRoot.appendChild(chooser);
   };
 
+  // shared frame (hcn-ui-components.js HcnUI.modal) + the shared on/off button (guest mode); the card is this modal's own
+  const hcnUI = () => window.HcnUI?.modal ? Promise.resolve(window.HcnUI) : import('/local/hcn-ui-components.js?v=3.0.264').then(() => window.HcnUI, () => null);
   const open = (host) => {
-    if (overlay) return;
     host = host?.shadowRoot ? host : activeHost();
-    if (!host || host.__doorModal || host.__showerModal || host.popup) return;
-    const hass = document.querySelector('home-assistant')?.hass;
-    if (!hass || !host.shadowRoot) return;
-
-    hostRef = host;
-    overlay = document.createElement('div');
-    overlay.className = 'overlay';
-    overlay.__host = host;
-    overlay.innerHTML = '<div class="popup" style="box-sizing:border-box;width:560px;height:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);min-width:0;overflow:hidden;display:flex;flex-direction:column"><h2 style="flex:none">Guest mode <span class="hb"><button data-close title="Close"><ha-icon icon="mdi:close"></ha-icon></button></span></h2><hc-guest-modal-card style="flex:1;min-height:0"></hc-guest-modal-card></div>';
-    const card = overlay.querySelector('hc-guest-modal-card');
-    card.hass = hass;
-    card.onAdd = () => openChooser(hass);
-    overlay.addEventListener('hc-guest-close', close);
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest?.('[data-close]')) close();
-    });
-
-    navStyle = document.createElement('style');
-    navStyle.textContent = ':host(.hc-guest-open) nav.nav,:host(.hc-guest-open) .bnav{display:none!important}';
-    host.shadowRoot.appendChild(navStyle);
-    host.classList.add('hc-guest-open');
-    host.shadowRoot.appendChild(overlay);
-    host.__guestModal = true;
-    overlay.style.zIndex = '9999';
-    host.__guestPrevZ = host.style.zIndex;
-    host.style.zIndex = '9999';
-    history.pushState({ ...(history.state || {}), hcGuestModal: true }, '');
-
-    tick = setInterval(() => {
-      const h = document.querySelector('home-assistant')?.hass;
-      if (!h) return;
-      const c = overlay?.querySelector('hc-guest-modal-card');
-      if (c) c.hass = h;
-      const ch = chooser?.querySelector('hc-guest-chooser-card');
-      if (ch) ch.hass = h;
-    }, 1000);
-
-    obs = new MutationObserver(() => {
-      if (overlay && !overlay.isConnected && host.shadowRoot) host.shadowRoot.appendChild(overlay);
-      else if (!overlay && obs) { obs.disconnect(); obs = null; }
-    });
-    obs.observe(host.shadowRoot, { childList: true });
+    if (!host) return;
+    hcnUI().then((UI) => UI?.modal({
+      host, key: 'guest', tag: 'hc-guest-modal-card',
+      title: host.config?.cards?.[GUEST]?.name || 'Guest mode',
+      style: 'box-sizing:border-box;width:560px;height:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);min-width:0;overflow:hidden;display:flex;flex-direction:column',
+      cardStyle: 'flex:1;min-height:0',
+      menu: { entity: GUEST },
+      automations: [GUEST],
+      power: { on: (h) => (h?.states?.[GUEST] ? guestOn(h) : null), set: (h, on) => h.callService('input_boolean', on ? 'turn_on' : 'turn_off', { entity_id: GUEST }) },
+      closeEvent: 'hc-guest-close',
+      setup: (card, hass) => { hostRef = host; card.onAdd = () => openChooser(document.querySelector('home-assistant')?.hass || hass, card); },
+      onTick: (h) => { const ch = chooser?.querySelector('hc-guest-chooser-card'); if (ch) ch.hass = h; },
+      onClose: () => { closeChooser(); hostRef = null; },
+    }));
   };
 
   const cfgEntityId = (cfg) => cfg?.e?.id
@@ -775,9 +721,4 @@
     }, true);
   });
 
-  addEventListener('popstate', () => {
-    if (selfBack) { selfBack = false; return; }
-    if (chooser) { closeChooser(); return; }
-    close();
-  });
 })();

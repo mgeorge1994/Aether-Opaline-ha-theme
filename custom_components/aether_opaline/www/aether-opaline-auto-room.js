@@ -2,7 +2,11 @@
  * Runs only on the Aether Opaline dashboard (/aether-opaline). It picks the device-defined room once when you open (or return to) the dashboard,
  * then leaves you alone: browsing by hand and closing a card popup never yank you back. Only two things re-assert the device room:
  * leaving and re-entering the dashboard, or sitting over 2 minutes on a page the devices disagree with.
- * Priority: Bathroom (door closed + phone in use) > Living room (TV on) > Bedroom (projector / sexy time / morning light) > Office (worktime) > Home. */
+ * Priority: Bathroom (door closed + phone in use) > Living room (TV on) > Bedroom (projector / sexy time / morning light) > Office (worktime) > Home.
+ * Shared UI (tabs / day picker / activity list) comes from /local/hcn-ui-components.js. */
+import('/local/hcn-ui-components.js?v=3.0.264').catch(e=>console.warn('[aether-opaline] shared UI components unavailable',e));
+// HcnUI (shared modal frame) once the module above has run
+const hcnUI = () => window.HcnUI?.modal ? Promise.resolve(window.HcnUI) : import('/local/hcn-ui-components.js?v=3.0.264').then(() => window.HcnUI, () => null);
 (() => {
   const DASH = '/aether-opaline';
   window.__hcnAutoRoom = true;
@@ -61,7 +65,7 @@
     const want = target(h).room;
     if (currentRoom() === want) { wrongSince = 0; return; }      // already where the devices say — leave the user alone
     const el = findAetherOpaline();
-    if ((el && el.popup) || el?.__doorModal) { wrongSince = 0; return; }   // popup / door modal open: pause the stale clock
+    if ((el && el.popup) || el?.__hcnModal) { wrongSince = 0; return; }   // popup / custom modal open: pause the stale clock
     if (!wrongSince) wrongSince = Date.now();
     if (Date.now() - wrongSince >= STALE_MS) { wrongSince = 0; go(want); }
   }, 400);
@@ -96,7 +100,40 @@
     });
   }
 
-  window.__hcAsk = window.__hcAsk || ask;   // same dialog for other Aether Opaline extras (e.g. the door modal's Unlock)
+  window.__hcAsk = window.__hcAsk || ask;
+/* Shared "⋯" options menu for the custom Aether Opaline modals (Main door, Guest mode).
+ * Same look/items as the native popup menu: Open in Home Assistant + Open device. Reuses the .pmenu CSS
+ * of the aether-opaline shadow root. Call: window.__hcModalMenu(overlay, host, entityId). */
+window.__hcModalMenu = window.__hcModalMenu || function (overlay, host, entityId, cardKey) {
+  const closeMenu = () => overlay.querySelector('.pmenu')?.remove();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  overlay.addEventListener('click', (e) => {
+    if (e.target.closest?.('[data-menu]')) {
+      e.stopPropagation();
+      if (overlay.querySelector('.pmenu')) return closeMenu();
+      if (typeof host.hcMenuItems !== 'function') return;
+      const M = host.hcMenuItems(entityId, cardKey);
+      const m = document.createElement('div');
+      m.className = 'pmenu';
+      m.innerHTML = `<div class="who"><ha-icon icon="${esc(M.icon)}"></ha-icon><div><b>${esc(M.name)}</b><small>${esc(M.sub)}</small></div></div>`
+        + M.items.map((x, i) => x.sep ? '<div class="sep"></div>'
+          : `<a data-i="${i}"><ha-icon icon="${esc(x.icon)}"></ha-icon><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></a>`).join('')
+        + `<button class="cancel" data-i="-1">${esc(M.cancel)}</button>`;
+      m.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const el = ev.target.closest('[data-i]');
+        if (!el) { if (ev.target === m) closeMenu(); return; }
+        closeMenu();
+        const x = M.items[+el.dataset.i];
+        if (!x) return;
+        overlay.querySelector('[data-close]')?.click();
+        setTimeout(() => x.go(), 60);
+      });
+      overlay.querySelector('.popup').appendChild(m);
+    } else if (overlay.querySelector('.pmenu') && !e.target.closest?.('.pmenu')) closeMenu();
+  }, true);
+};
+   // same dialog for other Aether Opaline extras (e.g. the door modal's Unlock)
 
   customElements.whenDefined('aether-opaline').then((C) => {
     if (C.prototype.__guarded) return; C.prototype.__guarded = true;
@@ -152,10 +189,13 @@
       padding:var(--hc-title-b, 240px) var(--pad) var(--hc-botpad) !important;
       /* the empty part of the layer lets taps through to the title; the cards themselves take taps and scrolling */
       pointer-events:auto}
+    .scroller.home>.strip{padding-top:calc(var(--hc-title-b, 240px) + 1rem) !important}   /* home: 1rem gap above the grid */
     /* Fades everywhere (the card list and every other page: sensors, energy, settings, ...): content fades out gradually,
        over half a card, under the top pills and above the bottom bar, so nothing sits behind either. */
     :host{--hc-top:calc(66px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
       --hc-bot:calc(66px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+      /* the bar's space (--hc-bot, a registered length) slides with the bar itself: same duration and curve */
+      --hc-inset:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));transition:--hc-bot .3s cubic-bezier(.2,.7,.2,1);
       --hc-botpad:calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));--hc-fade:calc((100vw - 2 * var(--pad) - 8px) / 4);--hc-fade2:18px}          /* half a card: cards are square, two per row */
     /* Rooms: no top fade, so swiping up brings the first row right up to the top of the screen. */
     .strip{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - var(--hc-bot) - var(--hc-fade2)),transparent calc(100% - var(--hc-bot)));
@@ -164,8 +204,8 @@
        put (sticky) underneath, the content scrolls up over its space while the title fades out (script below). */
     .page,.settings.page{padding-top:0 !important;padding-bottom:var(--hc-botpad) !important}
     .page>.phead{position:sticky !important;top:0 !important;z-index:0 !important;
-      margin:0 calc(-1 * var(--pad)) !important;padding:calc(70px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 38px !important;
-      background:rgba(20,20,20,.2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+      margin:0 calc(-1 * var(--pad)) !important;padding:calc(70px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 1rem !important;
+      background:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}   /* no tint behind the page title, like a room title */
     .page>.phead h1{font-size:clamp(40px,11vw,64px) !important;letter-spacing:-2px !important;margin-bottom:0 !important}
     :where(.page>:not(.phead)){position:relative;z-index:1}          /* :where = no weight, so elements that position themselves keep it */
     /* the top fade must not dim the title while it shows: a second mask layer keeps the title's band fully visible,
@@ -178,8 +218,9 @@
     /* bottom bar hidden: content may use that space too */
     :host(.hc-barhide){--hc-bot:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))}
     /* bottom bar: slides away while scrolling down, comes back when scrolling up */
-    .bnav{transition:transform .3s cubic-bezier(.2,.7,.2,1),opacity .25s ease}
-    :host(.hc-barhide) .bnav{transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none}
+    .bnav{transition:transform .3s cubic-bezier(.2,.7,.2,1),opacity .3s cubic-bezier(.2,.7,.2,1)}
+    /* fully below the screen, also past the iPhone home-bar inset, so it slides in from the bottom edge */
+    :host(.hc-barhide) .bnav{transform:translateY(calc(100% + 24px + var(--hc-inset, 0px)));opacity:0;pointer-events:none}
   }
   @media (min-width:901px){
     :host{--pad:4.5vw !important}
@@ -188,6 +229,20 @@
            right:var(--pad) !important;max-height:var(--strip-max,calc(100% - 330px)) !important;scrollbar-width:none !important}
     .strip::-webkit-scrollbar{display:none !important}
     .sfade{display:none !important}
+    /* grid reaches the bottom edge (--strip-max from fit()); at scroll end the last row keeps one card gap below it */
+    .scroller{padding-bottom:0 !important}
+    .scroller>.strip{padding-bottom:var(--card-gap,14px) !important;box-sizing:border-box}
+    /* scrolling: cards fade out at the top / bottom edge, like on the phone. --hc-ft/--hc-fb are set by fit() from the scroll position */
+    .scroller>.strip{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--hc-ft,0px),#000 calc(100% - var(--hc-fb,0px)),transparent 100%);
+           mask-image:linear-gradient(to bottom,transparent 0,#000 var(--hc-ft,0px),#000 calc(100% - var(--hc-fb,0px)),transparent 100%)}
+    /* where supported, the fades follow the scroll position directly (no stale top fade when the grid is at the top, e.g. a cached
+       view coming back or the scroll-to-top on load); the script values above are the fallback and apply when nothing can scroll */
+    @supports (animation-timeline: scroll()) {
+      .scroller>.strip{animation:hcFt linear both,hcFb linear both;animation-timeline:scroll(self block),scroll(self block);
+        animation-range:0px 6px,calc(100% - 6px) 100%}
+    }
+    @keyframes hcFt{from{--hc-ft:0px}to{--hc-ft:36px}}
+    @keyframes hcFb{from{--hc-fb:36px}to{--hc-fb:0px}}
   }`;
   const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS);
   const seen = new WeakSet(), wheel = new WeakSet();
@@ -206,8 +261,37 @@
       const n = sr.querySelector(sel); if (!n) continue;
       const r = n.getBoundingClientRect(); if (r.width && r.height) top = Math.max(top, r.bottom - hr.top);
     }
-    const max = Math.max(120, Math.round(hr.height - 85 - top - 16));
+    let max = Math.max(120, Math.round(hr.height - 85 - top - 16));
+    // desktop (rects are zoomed, max-height is not: divide by --z)
+    if (innerWidth > 900) {
+      const sp = [...sr.querySelectorAll('.scroller>.strip')].find((n) => n.getBoundingClientRect().height);
+      if (sp) {
+        const r = sp.getBoundingClientRect(), z = parseFloat(getComputedStyle(el).getPropertyValue('--z')) || 1;
+        // the grid runs to the very bottom edge (the bottom fade ends at 0); its bottom padding = side gap, so the last row stops there when scrolled to the end
+        max = Math.max(120, Math.ceil((hr.bottom - r.top) / z));
+        fade(sp);
+        if (!fadeSeen.has(sp)) { fadeSeen.add(sp); sp.addEventListener('scroll', () => fade(sp), { passive: true }); }
+      }
+    }
     if (el.style.getPropertyValue('--strip-max') !== max + 'px') el.style.setProperty('--strip-max', max + 'px');
+  };
+  // edge fades only where there is something scrolled out of view on that side
+  const fadeSeen = new WeakSet();
+  // first load: the grid stays at the top until the user scrolls, clicks or types (the card's own 4 s reset can run out
+  // before the cached Home grid is shown, and then the grid came up scrolled a few px with the first row cut off)
+  let acted = false;
+  for (const ev of ['wheel', 'pointerdown', 'touchstart', 'keydown']) addEventListener(ev, () => { acted = true; }, { capture: true, passive: true, once: true });
+  const pin = (sp) => {
+    if (acted) return;
+    if (sp.scrollTop) sp.scrollTop = 0;
+    const sc = sp.parentElement;
+    if (sc && sc.classList.contains('scroller') && sc.scrollTop) sc.scrollTop = 0;
+  };
+  const fade = (sp) => {
+    pin(sp);
+    const t = sp.scrollTop > 2 ? '36px' : '0px', b = sp.scrollTop + sp.clientHeight < sp.scrollHeight - 2 ? '36px' : '0px';
+    if (sp.style.getPropertyValue('--hc-ft') !== t) sp.style.setProperty('--hc-ft', t);
+    if (sp.style.getPropertyValue('--hc-fb') !== b) sp.style.setProperty('--hc-fb', b);
   };
   setInterval(() => {
     if (!location.pathname.startsWith('/aether-opaline')) return;
@@ -227,7 +311,7 @@
 
 /* Phones: swipe left / right anywhere on the cards to move to the next / previous room (Aether Opaline only does this outside the cards). */
 (() => {
-  const BLOCK = ['vslider', 'rail', 'slider', 'shield', 'overlay', 'popup', 'settings', 'ecard'];
+  const BLOCK = ['vslider', 'hvs', 'rail', 'slider', 'shield', 'overlay', 'popup', 'settings', 'ecard'];
   let sw = null;
   addEventListener('pointerdown', (e) => {
     sw = null;
@@ -265,6 +349,7 @@ customElements.whenDefined('aether-opaline').then((C) => {
    (--hc-title-b, kept up to date). Pages: the page title (.phead) is sticky inside the page; the content scrolls over it.
    - scrolling up fades the title out while the content slides over its space, and back in at the top;
    - the bottom bar hides while scrolling down and comes back as soon as you scroll up (always shown at the top). */
+try { for (const n of ['--hc-bot', '--hc-inset']) CSS.registerProperty({ name: n, syntax: '<length>', inherits: true, initialValue: '0px' }); } catch (e) {}
 (() => {
   const hooked = new WeakSet();
   const deepAll = (root, out) => { for (const n of root.querySelectorAll('*')) { if (n.localName === 'aether-opaline') out.push(n); if (n.shadowRoot) deepAll(n.shadowRoot, out); } return out; };
@@ -287,15 +372,16 @@ customElements.whenDefined('aether-opaline').then((C) => {
   // content (not from scrollHeight, not from the bar state), so hiding the bar can never change it again.
   const BAR = 84;
   const room = (sc) => {
+    const host = sc.getRootNode().host, inset = (host && parseFloat(getComputedStyle(host).getPropertyValue('--hc-inset'))) || 0;
     let last = sc.lastElementChild;
     while (last && !last.offsetHeight) last = last.previousElementSibling;
     if (!last) return;
     const cb = last.getBoundingClientRect().bottom - sc.getBoundingClientRect().top + sc.scrollTop;   // content bottom, inside the scroller
     const ch = sc.clientHeight;
     let pad = '';
-    if (cb + 16 > ch - BAR) {
+    if (cb + 16 > ch - BAR - inset) {
       const range = Math.max(28, cb + 16 - ch + 12);
-      pad = Math.round(Math.max(16, range + ch - cb)) + 'px';
+      pad = Math.round(Math.max(16, range + ch - cb) + inset) + 'px';
     }
     if (pad) { if (sc.style.getPropertyValue('--hc-botpad') !== pad) sc.style.setProperty('--hc-botpad', pad); }
     else if (sc.style.getPropertyValue('--hc-botpad')) sc.style.removeProperty('--hc-botpad');
@@ -315,6 +401,7 @@ customElements.whenDefined('aether-opaline').then((C) => {
     const y = sc.scrollTop;
     if (st.sc !== sc) { st.sc = sc; st.last = y; }  // a new room or page: start fresh
     fade(el, sc);
+    if (y < 0 || y > sc.scrollHeight - sc.clientHeight) return;   // iOS bounce at an edge: ignore, the rebound is not a scroll up
     // bar: hide on the way down, show on the way up; never hide while the room sheet or search is open
     const sr = el.shadowRoot;
     const busy = el.drawer || (sr && (sr.querySelector('.bnav .searchbar') || sr.querySelector('.nav.open')));
@@ -411,7 +498,7 @@ customElements.whenDefined('aether-opaline').then((C) => {
     if (root && root.shadowRoot && !applied.has(root.shadowRoot)) { applied.add(root.shadowRoot); root.shadowRoot.adoptedStyleSheets = [...root.shadowRoot.adoptedStyleSheets, sheet]; }
     if (!narrow.matches) { btn.style.display = 'none'; return; }
     const el = find(document, 'aether-opaline');
-    const busy = el && (el.popup || el.drawer || el.idle || el.__doorModal || el._hcnS);   // _hcnS: room-preview scrubbing
+    const busy = el && (el.popup || el.drawer || el.idle || el.__hcnModal || el._hcnS);   // _hcnS: room-preview scrubbing
     btn.style.display = busy ? 'none' : 'flex';
   }, 400);
 })();
@@ -478,7 +565,7 @@ customElements.whenDefined('aether-opaline').then((C) => {
 (() => {
   const ICONS = {
     fingerprint: 'mdi:fingerprint', password: 'mdi:dialpad', pin: 'mdi:dialpad',
-    temporary_password: 'mdi:dialpad', dynamic_password: 'mdi:dialpad',
+    temporary_password: 'mdi:timer-lock-outline', dynamic_password: 'mdi:timer-lock-outline', password_created: 'mdi:timer-lock-outline',
     card: 'mdi:card-account-details-outline', mechanical_key: 'mdi:key-variant', key: 'mdi:key-variant',
     app: 'mdi:cellphone', remote: 'mdi:remote', face: 'mdi:face-recognition', door_open: 'mdi:door-open',
     door_opened: 'mdi:door-open', door_closed: 'mdi:door-closed',
@@ -487,7 +574,7 @@ customElements.whenDefined('aether-opaline').then((C) => {
   };
   // Lock state changes (from the status sensor history; the lock pushes each one). door_open = the lock's own alarm.
   const LABELS = {
-    door_open: 'Door left open', door_opened: 'Door opened', door_closed: 'Door closed',
+    password_created: 'Temporary PIN created', door_open: 'Door left open', door_opened: 'Door opened', door_closed: 'Door closed',
     handle_lifted: 'Handle Lifted', handle_lowered: 'Handle lowered',
     deadbolt_on: 'Dead bolt turned', deadbolt_off: 'Dead bolt opened',
   };
@@ -501,7 +588,19 @@ customElements.whenDefined('aether-opaline').then((C) => {
     dynamic_password: 'Dynamic PIN', card: 'Card', mechanical_key: 'Key', key: 'Key',
     app: 'App', remote: 'Remote', face: 'Face',
   };
+  // The unlock kinds of the Settings tab: of a person (one icon each), and those that belong to nobody (a row each)
+  const NOTIFY_KINDS = ['fingerprint', 'password', 'card'];
+  const SHARED_KINDS = { mechanical_key: 'Key unlock', temporary_password: 'Temporary password' };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Emergency (duress) unlocks. The lock integration marks them (emergency: true); records saved before that came as an
+  // alarm with method_515 = 0x200 (emergency) + 3 (card), the person only in the text.
+  const CODES = { 1: 'fingerprint', 2: 'password', 3: 'card', 4: 'mechanical_key', 5: 'remote', 6: 'face', 7: 'temporary_password', 8: 'dynamic_password' };
+  const emergencyFix = (r) => {
+    // a temporary password was made: recorded as an unlock by the ORVIBO account before the integration knew it (2026-12-30)
+    if (r.method === 'method_-1') return { ...r, method: 'password_created', type_text: 'password_created', person: '' };
+    const code = +(/^method_(\d+)$/.exec(r.method || '')?.[1] || 0), how = code & 0x200 && CODES[code & ~0x200];
+    return how ? { ...r, method: how, emergency: true, type_text: 'unlock', person: r.person || /^\s*(.+?)\s+unlocked\b/i.exec(r.text || '')?.[1] || '' } : r;
+  };
   const shiftDay = (k, n) => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 
   class MainDoorModalCard extends HTMLElement {
@@ -510,24 +609,34 @@ customElements.whenDefined('aether-opaline').then((C) => {
         status: 'sensor.hallway_smart_lock_s2_status',
         access: 'sensor.hallway_smart_lock_s2_last_access',
         battery: 'sensor.hallway_smart_lock_s2_battery',
+        notify: 'sensor.main_door_notifications',
         ...(cfg || {}),
       };
       this._day = null; // selected day key, null = today
-      this._log = 'unlock'; // selected log tab: unlock (who/when/how) | events (everything)
+      this._to = null;  // last day of a range picked in the calendar (null = just the selected day)
+      this._arch = new Map(); this._archiving = new Set();   // day -> archive rows
+      this._log = 'unlock'; // selected log tab: unlock (who/when/how) | auto (everything + what the automations did) | settings (notifications)
       if (!this.shadowRoot) {
         this.attachShadow({ mode: 'open' });
+        this.shadowRoot.addEventListener('hcn-tab', (e) => { this._log = e.detail.id; this._render(); });
         this.shadowRoot.addEventListener('click', (e) => {
-          const tab = e.target.closest?.('[data-log]');
-          if (tab) {
-            this._log = tab.dataset.log; // single-select: unlock or events
-            this._render();
-            return;
-          }
-          const b = e.target.closest?.('[data-day]');
-          if (!b) return;
-          if (b.dataset.day === 'today') this._day = this._today;
-          else if (b.dataset.day === 'prev') this._day = shiftDay(this._sel, -1);
-          else if (b.dataset.day === 'next') this._day = shiftDay(this._sel, 1);
+          if (e.target.closest?.('[data-gen]')) this._makePin(); else if (e.target.closest?.('[data-pin]')) this._copyPin();
+        });
+        // Settings tab: one choice of this phone (packages/main_door_notifications.yaml)
+        this.shadowRoot.addEventListener('hcn-pick', (e) => {
+          const phone = this._phone();
+          if (!phone) return;
+          Promise.resolve(this._hass.callService('script', 'main_door_notify_set', { phone, pick: e.detail.id, on: e.detail.on }))
+            .catch((x) => console.warn('[aether-opaline] main door notification choice not saved', x));
+        });
+        this.shadowRoot.addEventListener('hcn-day', (e) => {
+          const d = e.detail.delta;
+          this._day = d === 0 ? this._today : shiftDay(this._sel, d);
+          this._to = null;
+          this._render();
+        });
+        this.shadowRoot.addEventListener('hcn-day-set', (e) => {   // calendar: a day or a first..last range
+          this._day = e.detail.from; this._to = e.detail.to > e.detail.from ? e.detail.to : null;
           this._render();
         });
       }
@@ -535,75 +644,166 @@ customElements.whenDefined('aether-opaline').then((C) => {
 
     set hass(hass) {
       this._hass = hass;
+      if (!this._cfg) this.setConfig({});   // HcnUI.modal hands over hass before setup() runs setConfig
       const c = this._cfg;
-      const key = [c.status, c.access, c.battery].map((e) => hass.states[e]?.last_updated).join('|') + new Date().toDateString();
+      const key = [c.status, c.access, c.battery, c.notify].map((e) => hass.states[e]?.last_updated).join('|') + new Date().toDateString();
       if (key !== this._key) { this._key = key; this._render(); }
-      this._loadChanges();
+      this._loadRecorder();
     }
 
-    // Door / handle / dead bolt changes from the status sensor's recorder history: [{ time, method }].
-    // When the door opens or closes only that is shown (the handle and bolt bits change with it).
-    async _loadChanges() {
-      const h = this._hass, ent = this._cfg.status;
-      const st = h?.states[ent];
+    // a refresh of the kept history (shared loader) redraws the open popup
+    connectedCallback() {
+      this._fresh ||= () => { this._recKey = this._effKey = undefined; if (this._hass) { this._loadRecorder(); this._render(); } };
+      window.addEventListener('hcn-history-fresh', this._fresh);
+    }
+    disconnectedCallback() { window.removeEventListener('hcn-history-fresh', this._fresh); }
+
+    // Open / closed graph of the selected day (same data and component as the card's today graph).
+    async _loadGraph(day) {
+      const h = this._hass, st = h?.states[this._cfg.status];
+      if (!st || !h.callWS || !window.hcnOnDay) return;
+      const key = day === this._today ? `${day}|${st.last_updated}|${h.states[this._cfg.access]?.last_updated}|${Math.floor(Date.now() / 6e5)}` : day;
+      if (key === this._graphKey) return;
+      if (day !== this._graphDay) { this._graphDay = day; this._steps = []; this._alert = []; }
+      this._graphKey = key;
+      const { steps, alert } = await window.hcnOnDay(h, this._cfg.status, day);
+      if (key !== this._graphKey) return;   // another day was picked meanwhile
+      this._steps = steps; this._alert = alert || [];
+      this._render();
+    }
+
+    // Events from the recorder (today and yesterday): every record the access sensor's `recent` list ever held, plus
+    // door / handle / dead bolt changes of the status sensor. When the door opens or closes only that is shown
+    // (the handle and bolt bits change with it). Older days come from the GitHub door archive (_render).
+    async _loadRecorder() {
+      const h = this._hass, c = this._cfg;
+      const st = h?.states[c.status], acc = h?.states[c.access];
       if (!st || !h.callWS) return;
-      const recent = h.states[this._cfg.access]?.attributes?.recent || [];
-      const times = recent.map((r) => new Date(r.time)).filter((d) => !isNaN(d));
-      const start = new Date(Math.min(Date.now() - 2 * 864e5, ...times.map((d) => d.getTime())));
-      start.setHours(0, 0, 0, 0);
-      const fetchKey = st.last_updated + '|' + start.toISOString();
-      if (fetchKey === this._changesKey) return;
-      this._changesKey = fetchKey;
+      const fetchKey = st.last_updated + '|' + acc?.last_updated + '|' + new Date().toDateString();
+      if (fetchKey === this._recKey) return;
+      this._recKey = fetchKey;
+      // shared loader (HcnHistory.recent): the selected day first, the other day behind it, kept in memory
+      const H = window.HcnHistory, key = 'door|' + c.status + ',' + c.access;
+      const day = this._sel || new Date().toLocaleDateString('en-CA');
+      const start = new Date(day + 'T00:00:00').getTime();
+      const show = (res, part) => { this._part = part; this._useHistory(res, st, acc); };
       try {
-        const res = await h.callWS({
-          type: 'history/history_during_period', start_time: start.toISOString(), entity_ids: [ent],
-          minimal_response: false, no_attributes: false, significant_changes_only: false,
-        });
-        const rows = (res?.[ent] || []).map((x) => ({ t: (x.lu ?? x.lc) * 1000, a: x.a || {} }));
-        rows.push({ t: new Date(st.last_updated).getTime(), a: st.attributes || {} }); // newest may not be recorded yet
-        const known = (v) => v === true || v === false;
-        const changes = [];
-        let prev = null;
-        for (const r of rows) {
-          const a = r.a;
-          if (!known(a.door_open)) continue;
-          if (prev) {
-            if (a.door_open !== prev.door_open) {
-              changes.push({ time: r.t, method: a.door_open ? 'door_opened' : 'door_closed' });
-            } else if (!a.door_open) {
-              if (known(a.lifted) && known(prev.lifted) && a.lifted !== prev.lifted)
-                changes.push({ time: r.t, method: a.lifted ? 'handle_lifted' : 'handle_lowered' });
-              if (known(a.second_lock) && known(prev.second_lock) && a.second_lock !== prev.second_lock)
-                changes.push({ time: r.t, method: a.second_lock ? 'deadbolt_on' : 'deadbolt_off' });
-            }
-          }
-          prev = a;
-        }
-        this._changes = changes;
-        this._render();
+        const res = await H.recent(key, (a, b) => h.callWS({
+          type: 'history/history_during_period', start_time: new Date(a).toISOString(), end_time: new Date(b).toISOString(),
+          entity_ids: [c.status, c.access], minimal_response: false, no_attributes: false, significant_changes_only: false,
+        }), [start, start + 864e5]);
+        if (H.ready(key)) return show(res, null);
+        show(res, day);
+        show(await H.whole(key), null);
       } catch (e) {
-        this._changesKey = undefined;
+        this._recKey = undefined;
+        console.warn('[aether-opaline] door history failed', e);
+        if (!this._rec) show({}, null);
       }
+    }
+
+    _useHistory(res, st, acc) {
+      const c = this._cfg;
+      const records = [...(res[c.access] || []).map((x) => x.a || {}), acc?.attributes || {}].flatMap((a) => a.recent || []);
+      const rows = (res[c.status] || []).map((x) => ({ t: (x.lu ?? x.lc) * 1000, a: x.a || {} }));
+      rows.push({ t: new Date(st.last_updated).getTime(), a: st.attributes || {} }); // newest may not be recorded yet
+      const known = (v) => v === true || v === false;
+      const changes = [];
+      let prev = null;
+      for (const r of rows) {
+        const a = r.a;
+        if (!known(a.door_open)) continue;
+        if (prev) {
+          if (a.door_open !== prev.door_open) {
+            changes.push({ time: r.t, method: a.door_open ? 'door_opened' : 'door_closed' });
+          } else if (!a.door_open) {
+            if (known(a.lifted) && known(prev.lifted) && a.lifted !== prev.lifted)
+              changes.push({ time: r.t, method: a.lifted ? 'handle_lifted' : 'handle_lowered' });
+            if (known(a.second_lock) && known(prev.second_lock) && a.second_lock !== prev.second_lock)
+              changes.push({ time: r.t, method: a.second_lock ? 'deadbolt_on' : 'deadbolt_off' });
+          }
+        }
+        prev = a;
+      }
+      this._rec = [...records, ...changes];
+      this._render();
+    }
+
+    // Older days: the GitHub door archive, pulled a month at a time (HcnHistory.archiveDay), like the other modals.
+    _loadArchive(day) {
+      if (this._archiving.has(day)) return;
+      this._archiving.add(day);
+      window.HcnHistory.archiveDay(this._hass, 'door', day)
+        .catch((e) => { console.warn('[aether-opaline] door archive failed', e); return []; })
+        .then((rows) => { this._arch.set(day, rows); this._render(); });
     }
 
     getCardSize() { return 10; }
 
+    // The phone the Settings tab is about: the one of the logged-in user (the person entity with this login)
+    _phone() {
+      const h = this._hass, picks = h?.states[this._cfg.notify]?.attributes?.picks || {};
+      return Object.keys(picks).find((p) => h.user?.id && h.states[p]?.attributes?.user_id === h.user.id);
+    }
+
+    // Settings tab: which unlocks send a notification to this user's phone. A pick is "<kind>:<person on the lock>", "emergency_" before
+    // the kind for emergency unlocks; unlock:* / emergency:* = all of them.
+    _settings() {
+      const h = this._hass, a = h.states[this._cfg.notify]?.attributes || {}, phone = this._phone();
+      if (!phone) return `<p class="hint">${a.picks ? 'This user has no phone that gets main door notifications.' : 'Notification settings are not available yet.'}</p>`;
+      const picks = new Set(a.picks[phone] || []), users = a.users || [];
+      // both lists look the same: "all" first, then every person with one icon per kind of unlock
+      const list = (all, prefix, title, alert) => {
+        const every = picks.has(all);
+        const rows = [{ label: title, icons: [{ id: all, icon: 'mdi:check-all', title: 'Everybody, every method', on: every }] },
+          // the key and temporary passwords cannot give an emergency unlock, so only in the normal list
+          ...(alert ? [] : Object.entries(SHARED_KINDS).map(([k, l]) => ({ label: l, icons: [{ id: `${k}:*`, icon: ICONS[k], title: 'Every time', on: every || picks.has(`${k}:*`) }] }))),
+          ...users.map((u) => ({ label: u, icons: NOTIFY_KINDS.map((k) => ({ id: `${prefix}${k}:${u}`, icon: ICONS[k], title: METHOD[k], on: every || picks.has(`${prefix}${k}:${u}`) })) }))];
+        return `<hcn-icon-picks ${alert ? 'alert ' : ''}rows='${esc(JSON.stringify(rows))}'></hcn-icon-picks>`;
+      };
+      return `${this._pinSection()}<h3 class="sec">Unlocks and notifications</h3><p class="hint note">Notifications on the phone of ${esc(h.states[phone].attributes.friendly_name || h.user.name)}. Tap an icon to turn it on or off.</p>
+        <h3>Emergency unlocks</h3>${list('emergency:*', 'emergency_', 'All emergency unlocks', true)}
+        <h3>Unlocks</h3>${list('unlock:*', '', 'All unlocks')}`;
+    }
+
+    // Settings tab: a temporary PIN for the keypad, made by ORVIBO (orvibo_homemate.create_temporary_password). It is only kept here, until
+    // the popup closes.
+    _pinSection() {
+      const p = this._pin || {}, can = this._hass.services?.orvibo_homemate?.create_temporary_password;
+      return `<h3 class="sec">Temporary password</h3>
+        <p class="hint">A 6-digit door code for a guest or delivery. Works once, for 24 hours. Tap it to copy.</p>
+        ${p.value ? `<button class="pin" data-pin title="Copy"><b>${esc(p.value)}</b><span><ha-icon icon="${p.copied ? 'mdi:check' : 'mdi:content-copy'}"></ha-icon>${p.copied ? 'Copied' : 'Tap to copy'}</span></button>
+          <p class="hint">Works until ${esc(new Date(p.end * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}, one time.</p>` : ''}
+        ${p.error ? `<p class="hint bad">${esc(p.error)}</p>` : ''}
+        <button class="gen" data-gen ${p.busy || !can ? 'disabled' : ''}>${p.busy ? 'Generating…' : p.value ? 'Generate another' : 'Generate'}</button>
+        ${can ? '' : '<p class="hint">Available after the next restart of Home Assistant.</p>'}`;
+    }
+    async _makePin() {
+      if (this._pin?.busy) return;
+      this._pin = { ...this._pin, busy: true, error: '' }; this._render();
+      try {
+        const r = (await this._hass.callWS({ type: 'call_service', domain: 'orvibo_homemate', service: 'create_temporary_password', service_data: { minutes: 1440, uses: 1 }, return_response: true })).response;
+        this._pin = { value: r.pin, end: r.end };
+      } catch (x) { this._pin = { ...this._pin, busy: false, error: x?.message || 'No PIN from ORVIBO, try again.' }; }
+      this._render();
+    }
+    async _copyPin() {
+      const p = this._pin;
+      if (!p?.value) return;
+      let ok = false;
+      try { await navigator.clipboard.writeText(p.value); ok = true; } catch (x) {   // no clipboard access (http): the old way
+        const t = document.createElement('textarea'); t.value = p.value; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+        try { ok = document.execCommand('copy'); } catch (y) { /* told below */ } t.remove();
+      }
+      p.copied = ok; p.error = ok ? '' : 'Could not copy, please type it over.'; this._render();
+      if (ok) setTimeout(() => { p.copied = false; if (this.isConnected) this._render(); }, 2000);
+    }
 
     _check(v, on, off) {
       if (v === undefined || v === null) return `<span class="val"><ha-icon icon="mdi:help-circle-outline"></ha-icon></span>`;
       return v
         ? `<span class="val" title="${on}" aria-label="${on}"><ha-icon class="ok" icon="mdi:check-circle"></ha-icon></span>`
         : `<span class="val" title="${off}" aria-label="${off}"><ha-icon class="bad" icon="mdi:close-circle"></ha-icon></span>`;
-    }
-
-    _battery(pct) {
-      if (!Number.isFinite(pct)) return `<span class="val"><ha-icon icon="mdi:battery-unknown"></ha-icon>Unknown</span>`;
-      // Same level-to-colour mapping as the Battery States card; ha-state-icon (bound below)
-      // uses HA's own battery-level icon, so it visually discharges with the sensor value.
-      const val = Math.min(100, Math.max(0, pct));
-      const [r, g] = val >= 60 ? [Math.round(255 * (100 - val) / 40), 255]
-        : val > 10 ? [255, Math.round(255 * (1 - (60 - val) / 50))] : [255, 0];
-      return `<span class="val bat" title="${pct}%" aria-label="Battery ${pct}%"><span class="pct">${pct}%</span><ha-state-icon style="color:rgb(${r},${g},0)"></ha-state-icon></span>`;
     }
 
     _render() {
@@ -620,16 +820,20 @@ customElements.whenDefined('aether-opaline').then((C) => {
       const today = dayKey(now);
       this._today = today;
 
-      const records = h.states[c.access]?.attributes?.recent || [];
-      // Unlocks: only unlock records (who, when, how). Events: everything from the door,
+      // Unlocks: only unlock records (who, when, how). Automations: everything from the door,
       // unlocks, alarms and every state change (door opened/closed, handle, dead bolt).
-      const events = [
-        ...records.map((r) => ({ ...r, _unlock: r.type_text === 'unlock' })),
-        ...(this._changes || []),
-      ]
-        .map((r) => ({ ...r, dt: new Date(r.time) }))
-        .filter((r) => !isNaN(r.dt))
-        .filter((r) => this._log === 'events' || r._unlock)
+      // Recorder and archive overlap: one row per (second, method, person).
+      const unique = new Map();
+      for (const x of [...[...this._arch.values()].flat(), ...(this._rec || [])]) {
+        const r = emergencyFix(x);
+        const dt = new Date(r.time);
+        if (isNaN(dt)) continue;
+        const id = [Math.floor(dt / 1000), r.method, r.emergency ? '!' : r.person || ''].join('|');
+        if (r.emergency && !r.person && unique.has(id)) continue;   // an old archive row has no name: keep the named one
+        unique.set(id, { ...r, dt, _unlock: r.type_text === 'unlock' });
+      }
+      const events = [...unique.values()]
+        .filter((r) => this._log !== 'unlock' || r._unlock)
         .sort((x, y) => y.dt - x.dt);
 
       const byDay = new Map();
@@ -638,13 +842,16 @@ customElements.whenDefined('aether-opaline').then((C) => {
         if (!byDay.has(k)) byDay.set(k, []);
         byDay.get(k).push(r);
       }
-      const keys = [...byDay.keys(), today];
-      const minDay = keys.reduce((x, y) => (x < y ? x : y));
+      const minDay = window.HcnHistory?.minDay() || shiftDay(today, -90);
       let sel = this._day || today;
       if (sel > today) sel = today;
       if (sel < minDay) sel = minDay;
       this._sel = sel;
       const list = byDay.get(sel) || [];
+      let to = this._to && this._to > sel ? this._to : sel;
+      if (to > today) to = today;
+      const dayKeys = [];   // newest first, a range is at most 31 days
+      for (let k = to; k >= sel && dayKeys.length < 31; k = shiftDay(k, -1)) dayKeys.push(k);
 
       const label = (k) => {
         const d = new Date(k + 'T12:00:00Z');
@@ -653,83 +860,91 @@ customElements.whenDefined('aether-opaline').then((C) => {
       };
       const row = (r) => {
         const m = String(r.method || '').toLowerCase();
-        const text = LABELS[m] || (r.type_text === 'door_open_alarm' ? LABELS.door_open : '');
-        const how = r._unlock ? (METHOD[m] || m.replace(/_/g, ' ')) : '';
+        const how = r.emergency ? 'emergency unlock' : r._unlock ? (METHOD[m] || m.replace(/_/g, ' ')) : '';
         const time = r.dt.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true });
-        const cls = CLASS[m] || (m === 'fingerprint' ? 'fp' : m === 'card' ? 'card' : 'other');
-        return `<li class="${cls}"><div class="line">
-          <ha-icon icon="${ICONS[m] || 'mdi:lock-open-variant-outline'}" title="${esc(m.replace(/_/g, ' '))}"></ha-icon>
-          <span class="who">${text || esc(r.person || 'Unknown')}${how ? `<span class="how"> · ${esc(how)}</span>` : ''}</span>
-          <time>${time}</time></div></li>`;
+        // a temporary PIN belongs to nobody the lock knows: the PIN icon in orange (class door), name Unknown
+        if (r._unlock && !r.emergency && /^(temporary|dynamic)_password$/.test(m)) return { icon: ICONS.password, label: 'Unknown', how: METHOD.temporary_password, time, cls: 'door', details: det?.get(r.dt.getTime()) };
+        const cls = r.emergency ? 'open' /* red icon */ : CLASS[m] || (m === 'fingerprint' ? 'fp' : m === 'card' ? 'card' : 'other');
+        return { icon: ICONS[m] || 'mdi:lock-open-variant-outline', label: LABELS[m] || (r.type_text === 'door_open_alarm' ? LABELS.door_open : '') || r.person || 'Unknown', how, time, cls, details: det?.get(r.dt.getTime()) };
       };
-      const rows = list.length ? `<ul>${list.map(row).join('')}</ul>` : '<p class="none">No activity</p>';
+      // Automations tab: under each event, what the door's automations did (shared helper of aether-opaline.js).
+      let det = null, detLoading = false;
+      // the automations are found from these entities (timeline.py trigger_runs), none is listed here
+      const effIds = [c.status, c.access, 'binary_sensor.hallway_main_door_door'];
+      // already load them while another tab is open, so the Automations tab opens at once
+      if (this._log !== 'auto') window.hcnEffects?.(h, effIds, sel, to).catch(() => {});
+      if (this._log === 'auto' && window.hcnEffects) {
+        const key = sel + '|' + to + '|' + (this._rec || []).length;
+        if (this._effKey !== key) {
+          this._effKey = key;
+          this._eff = null;
+          window.hcnEffects(h, effIds, sel, to).catch((x) => { console.warn('[aether-opaline] door automation details failed', x); return []; }).then((eff) => { if (this._effKey === key) { this._eff = eff; this._render(); } });
+        }
+        detLoading = !this._eff;
+        if (this._eff) det = window.hcnDoorDetails(events.map((r) => ({ t: r.dt.getTime(), kind: r.type_text ? 'event' : 'state', unlock: r._unlock, leftOpen: r.method === 'door_open' })), this._eff);
+      }
+      // Yesterday and today come from the recorder; older ones (or a day it has nothing for) from the archive.
+      const recDays = new Set((this._rec || []).map((r) => new Date(r.time)).filter((d) => !isNaN(d)).map(dayKey));
+      const fromArchive = this._rec && window.HcnHistory
+        ? dayKeys.filter((k) => k < today && (!window.HcnHistory.isRecent(k) || (!this._part && !recDays.has(k)))) : [];
+      const missing = fromArchive.filter((k) => !this._arch.has(k));
+      missing.forEach((k) => this._loadArchive(k));
+      // only the first day is in yet (_part): any other recent day waits for the rest
+      const waiting = !!this._part && dayKeys.some((k) => k !== this._part && window.HcnHistory.isRecent(k));
+      const loading = !this._rec || waiting || missing.length > 0 || detLoading;
+      const multi = dayKeys.length > 1;
+      this._loadGraph(sel);   // a range: its first day
+      const dayRows = multi ? dayKeys.filter((k) => byDay.get(k)?.length).map((k) => ({ title: label(k), rows: byDay.get(k).map(row) })) : [{ title: '', rows: list.map(row) }];
+      const pp = this.parentElement;   // the modal frame: one fixed height, the content scrolls
+      if (pp?.classList?.contains('popup')) { pp.style.height = 'min(640px,calc(100vh - 32px))'; pp.style.overflow = 'hidden'; pp.style.display = 'flex'; pp.style.flexDirection = 'column'; }
+      this.style.cssText = 'flex:1 1 auto;min-height:0';
+      const rows = loading ? '<hcn-activity-list loading></hcn-activity-list>'
+        : `<hcn-activity-list days='${esc(JSON.stringify(dayRows.length ? dayRows : [{ title: '', rows: [] }]))}'></hcn-activity-list>`;
 
-      this.shadowRoot.innerHTML = `<style>
-        :host{display:block;background:transparent;color:#fff}
-        table{width:100%;border-collapse:collapse}
-        td{padding:12px 4px;border-bottom:1px solid var(--line,rgba(255,255,255,.14));vertical-align:middle}
-        tr:last-child td{border-bottom:0}
-        td.k{font-weight:600}
-        td.k ha-icon{--mdc-icon-size:22px;margin-right:10px;color:var(--fg-2,var(--secondary-text-color))}
-        td.v{text-align:right}
+      const settings = this._log === 'settings' && !c.noNotifyTab;
+      const scroll = settings && this.shadowRoot.querySelector('.pbody.set')?.scrollTop;   // a tap on an icon redraws: stay where it was
+      const tabs = [{ id: 'unlock', label: 'Unlocks' }, { id: 'auto', label: 'Automations' }, ...(c.noNotifyTab ? [] : [{ id: 'settings', label: 'Settings', title: 'Notification settings' }])];
+      const page = document.createElement('template');
+      page.innerHTML = `<style>
+        :host{display:flex;flex-direction:column;background:transparent;color:#fff}
+        h3{margin:1.5rem 0 0;padding-bottom:1rem;border-bottom:1px solid var(--line,var(--divider-color,rgba(255,255,255,.14)));font-size:11px;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;color:rgba(255,255,255,.55)} /* as .tsl .fld, the thermostat settings */
+        .hint{margin:0;font-size:.85em;line-height:1.4;color:var(--fg-2,var(--secondary-text-color))}
+        .pbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
+        .pbody::-webkit-scrollbar{display:none}
+        .set h3:first-child{margin-top:0} h3+.hint{margin-top:1rem} h3.sec{font-size:13px;color:#fff}   /* a section; the h3 without .sec are its parts */ .hint.bad{color:var(--error-color,#db4437);margin-top:.5rem}
+        .gen,.pin{width:100%;box-sizing:border-box;margin:1rem 0 0;padding:0 14px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font:inherit;cursor:pointer}
+        .gen+h3.sec{margin-top:1rem} .gen+.hint+h3.sec{margin-top:1rem}   /* 1rem in all below the button */
+        .gen{display:block;height:38px;font-size:13px;font-weight:600} .gen:disabled{opacity:.45;cursor:default}
+        .pin{display:flex;align-items:center;justify-content:space-between;height:56px;margin-bottom:.5rem} .pin b{font-size:26px;font-weight:600;letter-spacing:5px;font-variant-numeric:tabular-nums}
+        .pin span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,.65)} .pin ha-icon{--mdc-icon-size:18px}
+        .pbody>hcn-activity-list[loading]{height:100%}
+        hcn-day-picker,hcn-tabs,h2{flex:none}
         .val{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
         .val ha-icon,.val ha-state-icon{--mdc-icon-size:22px}
         .ok{color:var(--success-color,#43a047)}
         .bad{color:var(--error-color,#db4437)}
-        .bat{gap:8px}
-        .bat .pct{font-variant-numeric:tabular-nums;font-weight:600}
         h2{margin:20px 0 8px;font-size:1.5em;font-weight:500}
-        .cbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 12px;flex-wrap:wrap}
-        .cnav{display:flex;align-items:center;gap:4px}
-        .cnav button{height:32px;min-width:32px;padding:0 10px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-        .cnav button.on{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
-        .cnav button:disabled{opacity:.35;cursor:default}
-        .nav{display:flex;justify-content:center;width:100%;margin:4px 0 12px}
-        .tabs{display:flex;width:100%;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line,rgba(255,255,255,.18));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-        .tabs button{flex:1;height:30px;padding:0 8px;border:0;border-radius:999px;background:none;color:var(--fg-2,rgba(255,255,255,.72));font:inherit;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;cursor:pointer}
-        .tabs button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
-        .states{display:inline-flex;align-items:center;gap:14px}
-        .states ha-icon{--mdc-icon-size:22px;color:var(--fg-3,rgba(255,255,255,.42))}
-        .states ha-icon.on{color:var(--success-color,#43a047)}
-        .rng{font-size:13px;font-weight:600;color:var(--fg-2,#c7c7cc)}
-        ul{list-style:none;margin:0;padding:0}
-        li{position:relative}
-        .line{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:16px 4px 16px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.14));min-width:0}
-        .line ha-icon{--mdc-icon-size:22px;color:var(--fg-2,var(--secondary-text-color))}
-        li.open .line ha-icon{color:var(--error-color,#db4437)}
-        li.closed .line ha-icon{color:var(--success-color,#43a047)}
-        li.door .line ha-icon{color:var(--warning-color,#ffa600)}
-        li.lock .line ha-icon{color:var(--success-color,#43a047);opacity:.75}
-        li.unlock .line ha-icon{opacity:.75}
         .warn{color:var(--warning-color,#ffa600)}
-        .how{color:var(--fg-2,var(--secondary-text-color));font-size:.85em}
-        .who{font-size:1.1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        time{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--fg-2,var(--secondary-text-color))}
-        .none{margin:6px 0 0 4px;padding-bottom:12px;border-bottom:1px solid var(--line,rgba(255,255,255,.14));color:var(--fg-2,var(--secondary-text-color))}
       </style>
-      <table>
-        <tr><td class="k"><ha-icon icon="mdi:battery-high"></ha-icon>Battery</td><td class="v">${this._battery(pct)}</td></tr>
-        <tr><td class="k"><ha-icon icon="mdi:door-closed"></ha-icon>Door</td><td class="v"><span class="states">
-          <ha-icon class="${doorOpen === false ? 'on' : ''}" icon="mdi:door-closed" title="Door closed"></ha-icon>
-          <ha-icon class="${a.lifted === true ? 'on' : ''}" icon="mdi:door-closed-lock" title="Handle lifted"></ha-icon>
-          <ha-icon class="${a.second_lock === true ? 'on' : ''}" icon="mdi:shield-lock-outline" title="Dead bolt on"></ha-icon>
-        </span></td></tr>
-      </table>
-      <h2>Activity</h2>
-      <div class="nav"><div class="tabs">
-        <button data-log="unlock" class="${this._log === 'unlock' ? 'on' : ''}" aria-pressed="${this._log === 'unlock'}">Unlocks</button>
-        <button data-log="events" class="${this._log === 'events' ? 'on' : ''}" aria-pressed="${this._log === 'events'}">Events</button>
-      </div></div>
-      <div class="cbar"><div class="cnav">
-        <button data-day="prev" title="Previous day" ${sel <= minDay ? 'disabled' : ''}>‹</button>
-        <button data-day="today" class="${sel === today ? 'on' : ''}">Today</button>
-        <button data-day="next" title="Next day" ${sel >= today ? 'disabled' : ''}>›</button>
-      </div><span class="rng">${label(sel)}</span></div>
-      ${rows}`;
-      // Bind the battery row's ha-state-icon like the Battery States card does, so HA
-      // resolves the exact battery-level icon (battery, battery-90, …) from the sensor.
-      const bat = this.shadowRoot.querySelector('.bat ha-state-icon');
-      if (bat) { bat.hass = h; bat.stateObj = h.states[c.battery]; bat.stateValue = String(pct); }
+      <hcn-door-header is-door ${c.batteryRow === false ? '' : 'show-battery'} pct="${Number.isFinite(pct) ? pct : ''}" ${c.noDoorRow ? '' : 'show-state'}
+        closed="${doorOpen === undefined ? '' : doorOpen === false}" lifted="${a.lifted === true}" bolt="${a.second_lock === true}"></hcn-door-header>
+      ${c.noModalGraph ? '' : `<hcn-day-graph style="flex:none;margin:1rem 0 0" steps="${JSON.stringify((this._graphDay === sel && this._steps) || [])}" alert="${JSON.stringify((!c.noEmergencyRed && this._graphDay === sel && this._alert) || [])}"></hcn-day-graph>`}
+      <hcn-tabs type="main" tabs='${esc(JSON.stringify(tabs))}' active='${esc(this._log)}'></hcn-tabs>
+      ${settings ? `<div class="pbody set">${this._settings()}</div>` : `<hcn-day-picker calendar range day='${sel}' to='${to}' today='${today}' min='${minDay}'></hcn-day-picker>
+      <div class="pbody">${rows}</div>`}`;
+      // the tab bar stays the same element, so its animation is not cut off by a redraw (history coming in)
+      const root = this.shadowRoot, bar = root.querySelector('hcn-tabs'), made = page.content.querySelector('hcn-tabs');
+      if (bar && bar.getAttribute('tabs') === made.getAttribute('tabs')) {
+        for (const x of [...root.childNodes]) if (x !== bar) x.remove();
+        let below = false;
+        for (const x of [...page.content.childNodes]) {
+          if (x === made) below = true;
+          else if (below) root.append(x);
+          else root.insertBefore(x, bar);
+        }
+        bar.setAttribute('active', this._log);
+      } else root.replaceChildren(page.content);
+      if (scroll) root.querySelector('.pbody').scrollTop = scroll;
     }
   }
 
@@ -744,356 +959,38 @@ customElements.whenDefined('aether-opaline').then((C) => {
 customElements.whenDefined('aether-opaline').then((C) => {
   const P = C.prototype;
   if (P.__doorModalInit) return; P.__doorModalInit = true;
-  let overlay = null, selfBack = false, obs = null;
+  // shared frame (hcn-ui-components.js HcnUI.modal); only the card is this modal's own
+  const open = (el) => hcnUI().then((UI) => {
+    const cardKey = el._doorCard;   // the card that opened it: its name, and its settings behind the ... menu
+    el._doorCard = undefined;
+    const cfg = el.config?.cards?.[cardKey];
+    const opts = {
+      host: el, key: 'door', tag: 'main-door-modal-card',
+      title: cfg?.name || cfg?.once?.name || 'Main door',
+      menu: { entity: 'sensor.hallway_smart_lock_s2_status', cardKey },
+      // the card's "Battery row" setting (on unless switched off)
+      setup: (card) => { card.setConfig?.({ batteryRow: cfg?.batteryRow ?? !cfg?.noBatteryRow, noModalGraph: cfg?.noModalGraph, noEmergencyRed: cfg?.noEmergencyRed, noNotifyTab: cfg?.noNotifyTab, noDoorRow: cfg?.noDoorRow }); card._render?.(); },
+    };
+    // A tap on the tile can't happen while a modal covers it, so a refused open is stale state: reset and retry once.
+    return UI?.modal(opts) || (UI?.reset?.(el), UI?.modal(opts));
+  });
 
-  const close = () => {
-    if (!overlay) return;
-    const el = overlay.__host;
-    overlay.remove(); overlay = null;
-    if (el) {
-      el.__doorModal = false;
-      if (el.__doorModalPrevZ !== undefined) { el.style.zIndex = el.__doorModalPrevZ; delete el.__doorModalPrevZ; }
-    }
-    if (obs) { obs.disconnect(); obs = null; }
-    if (history.state?.hcDoorModal) { selfBack = true; history.back(); }
-  };
-
-  const open = (el) => {
-    if (overlay) return;
-    const hass = document.querySelector('home-assistant')?.hass;
-    if (!hass || !el.shadowRoot) return;
-    overlay = document.createElement('div');
-    overlay.className = 'overlay';
-    overlay.__host = el;
-    overlay.innerHTML = `<div class="popup"><h2>Main door <span class="hb"><button data-close title="Close"><ha-icon icon="mdi:close"></ha-icon></button></span></h2><main-door-modal-card></main-door-modal-card></div>`;
-    const card = overlay.querySelector('main-door-modal-card');
-    card.setConfig({});
-    card.hass = hass;
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest?.('[data-close]')) close();
-    });
-    el.shadowRoot.appendChild(overlay);
-    el.__doorModal = true;
-    // Lift the whole Aether Opaline layer above outer mobile page/view indicators while the modal is up.
-    // Restored on close. Overlay itself also raised above Aether Opaline's toast(70)/offline(80) layers.
-    overlay.style.zIndex = '9999';
-    el.__doorModalPrevZ = el.style.zIndex;
-    el.style.zIndex = '9999';
-    history.pushState({ ...(history.state || {}), hcDoorModal: true }, '');
-    obs = new MutationObserver(() => {                       // re-mount if Aether Opaline re-renders
-      if (overlay && !overlay.isConnected) el.shadowRoot.appendChild(overlay);
-      else if (!overlay && obs) { obs.disconnect(); obs = null; }
-    });
-    obs.observe(el.shadowRoot, { childList: true });
-  };
+  window.hcnOpenDoor = (el) => { el.popup = null; el.drawer = false; open(el).catch((e) => console.error('[aether-opaline] main door modal failed', e)); };
 
   const origGoPath = P.goPath;
   P.goPath = function (path) {
     if (typeof path === 'string' && /^\/(?:lovelace\/)?lock$/.test(path) && location.pathname.startsWith('/aether-opaline')) {
-      open(this); return;
+      this.popup = null; this.drawer = false;   // what the original goPath does first: no stale popup may block the modal
+      // if the modal cannot open for any reason, fall back to the /lovelace/lock subview so a tap always does something
+      const self = this, args = arguments;
+      open(this).then((ctx) => { if (!ctx) { console.warn('[aether-opaline] main door modal refused, opening the lock page'); return origGoPath.apply(self, args); } })
+        .catch((e) => { console.error('[aether-opaline] main door modal failed', e); return origGoPath.apply(self, args); });
+      return;
     }
     return origGoPath.apply(this, arguments);
   };
 
-  addEventListener('popstate', () => {
-    if (selfBack) { selfBack = false; return; }
-    close();
-  });
 });
-
-/* Shower water: a Aether Opaline-native modal with one outside input and one water slider per season.
- * Opened by the Bathroom card's /shower-dhw tap. Built from the Main door modal pattern. */
-(() => {
-  const CHEV = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2250%22%20height%3D%2250%22%20viewBox%3D%220%200%2050%2050%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.80%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%0A%20%20%3Cpath%20d%3D%22M19%2011l14%2014-14%2014%22%2F%3E%0A%3C%2Fsvg%3E';
-  const SEASONS = [
-    { key: 'winter', label: 'Winter', outside: 'input_number.dhw_winter_outside_temp', water: 'input_number.dhw_winter_water_setpoint' },
-    { key: 'spring', label: 'Spring', outside: 'input_number.dhw_spring_outside_temp', water: 'input_number.dhw_spring_water_setpoint' },
-    { key: 'summer', label: 'Summer', outside: 'input_number.dhw_summer_outside_temp', water: 'input_number.dhw_summer_water_setpoint' },
-    { key: 'autumn', label: 'Autumn', outside: 'input_number.dhw_autumn_outside_temp', water: 'input_number.dhw_autumn_water_setpoint' },
-  ];
-  const currentSeason = () => {
-    const m = new Date().getMonth();
-    return m === 11 || m <= 1 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn';
-  };
-  const num = (v, d = 0) => { const n = Number(v); return isFinite(n) ? n : d; };
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(num(v))));
-
-  class ShowerDhwModalCard extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: 'open' });
-      this._season = currentSeason();
-      this._waterPreview = null;
-      this._bound = false;
-      this._sendTimer = null;
-      this._pendingWater = null;
-    }
-
-    set hass(h) {
-      this._hass = h;
-      if (!h || !h.states) return;
-      const k = this._key();
-      if (k !== this._lastKey) { this._lastKey = k; this._render(); }
-    }
-
-    connectedCallback() {
-      if (this._bound) return;
-      this._bound = true;
-      const sr = this.shadowRoot;
-      sr.addEventListener('click', (e) => {
-        const tab = e.target.closest?.('[data-season]');
-        if (tab) {
-          this._flushWater(false);
-          this._season = tab.dataset.season;
-          this._waterPreview = null;
-          this._render();
-          this._applyBoiler(this._water());
-          return;
-        }
-        if (e.target.closest?.('[data-water-up]') || e.target.closest?.('[data-water-dn]')) {
-          const dir = e.target.closest('[data-water-up]') ? 1 : -1;
-          const cur = clamp(num(sr.querySelector('[data-water]')?.value, this._water()), 20, 60);
-          const v = clamp(cur + dir, 20, 60);
-          this._paintWater(v);
-          this._queueWater(v);
-          return;
-        }
-        if (e.target.closest?.('[data-outside-up]') || e.target.closest?.('[data-outside-dn]')) {
-          const dir = e.target.closest('[data-outside-up]') ? 1 : -1;
-          const cur = num(parseFloat(sr.querySelector('[data-outside-value]')?.textContent || ''), this._outside());
-          const v = clamp(cur + dir, -30, 30);
-          this._paintOutside(v);
-          this._setOutside(v);
-          return;
-        }
-        if (e.target.closest?.('[data-close]')) this.dispatchEvent(new CustomEvent('shower-close', { bubbles: true, composed: true }));
-      });
-      sr.addEventListener('input', (e) => {
-        const r = e.target.closest?.('[data-water]');
-        if (!r) return;
-        const v = clamp(r.value, 20, 60);
-        this._paintWater(v);
-        this._queueWater(v);
-      });
-      sr.addEventListener('change', (e) => {
-        const w = e.target.closest?.('[data-water]');
-        if (w) {
-          clearTimeout(this._sendTimer);
-          this._sendTimer = null;
-          this._pendingWater = null;
-          this._setWater(clamp(w.value, 20, 60));
-          return;
-        }
-        const o = e.target.closest?.('[data-outside]');
-        if (o) this._setOutside(clamp(o.value, -30, 30));
-      });
-      if (this._hass) this._render();
-    }
-
-    _key() {
-      const ids = ['sensor.openweathermap_temperature', ...SEASONS.flatMap((s) => [s.outside, s.water])];
-      return this._season + '|' + ids
-        .map((id) => this._hass?.states?.[id]?.state || '').join('|');
-    }
-
-    _seasonData() { return SEASONS.find((s) => s.key === this._season) || SEASONS[0]; }
-    _outside() { return num(this._hass?.states?.[this._seasonData().outside]?.state ?? 0); }
-    _liveOutside() { return num(this._hass?.states?.['sensor.openweathermap_temperature']?.state ?? 0); }
-    _water() { return this._waterPreview ?? num(this._hass?.states?.[this._seasonData().water]?.state ?? 40); }
-
-    _rule(s = this._seasonData(), outside = this._outside(), water = this._water()) {
-      const next = SEASONS.filter((x) => x.key !== s.key)
-        .map((x) => num(this._hass?.states?.[x.outside]?.state ?? 0))
-        .filter((v) => v > outside)
-        .sort((a, b) => a - b)[0];
-      return `When in <b>${s.label}</b> and the temperature outside is above ${outside.toFixed(0)} °C${next === undefined ? '' : ` and below ${next.toFixed(0)} °C`}, shower water will be <b>${Math.round(water)}°C</b>.`;
-    }
-
-    _call(domain, service, data) {
-      try { return this._hass?.callService?.(domain, service, data); }
-      catch (e) { console.warn('[aether-opaline] shower water service failed', domain, service, e); }
-    }
-
-    _paintOutside(v) {
-      const sr = this.shadowRoot;
-      const b = sr.querySelector('[data-outside-value]');
-      if (b) b.textContent = v.toFixed(1) + ' °C';
-      const rule = sr.querySelector('[data-rule]');
-      if (rule) rule.innerHTML = this._rule(undefined, v, undefined);
-    }
-
-    _paintWater(v) {
-      const sr = this.shadowRoot;
-      const r = sr.querySelector('[data-water]');
-      if (r) r.value = v;
-      this._waterPreview = v;
-      const val = sr.querySelector('[data-water-value]');
-      if (val) val.textContent = v + '°';
-      const big = sr.querySelector('[data-big]');
-      if (big) big.textContent = v + '°';
-      const rule = sr.querySelector('[data-rule]');
-      if (rule) rule.innerHTML = this._rule(undefined, undefined, v);
-    }
-
-    _queueWater(v) {
-      const value = clamp(v, 20, 60);
-      this._pendingWater = { value, season: this._season };
-      this._applyBoiler(value);
-      clearTimeout(this._sendTimer);
-      this._sendTimer = setTimeout(() => this._flushWater(false), 300);
-    }
-
-    _flushWater(applyBoiler = true) {
-      clearTimeout(this._sendTimer);
-      this._sendTimer = null;
-      const pending = this._pendingWater;
-      this._pendingWater = null;
-      if (pending) this._setWater(pending.value, pending.season, applyBoiler);
-    }
-
-    _applyBoiler(v) {
-      const boiler = Math.min(60, Math.max(30, v));
-      return this._call('number', 'set_value', { entity_id: 'number.boiler_dhw_temperature', value: boiler });
-    }
-
-    async _setOutside(v) {
-      const s = this._seasonData();
-      const st = this._hass?.states?.[s.outside];
-      const lo = num(st?.attributes?.min ?? -30, -30);
-      const hi = num(st?.attributes?.max ?? 30, 30);
-      await this._call('input_number', 'set_value', { entity_id: s.outside, value: clamp(v, lo, hi) });
-    }
-
-    async _setWater(v, key = this._season, applyBoiler = true) {
-      const s = SEASONS.find((x) => x.key === key) || this._seasonData();
-      const value = clamp(v, 20, 60);
-      this._waterPreview = value;
-      await this._call('input_number', 'set_value', { entity_id: s.water, value });
-      if (applyBoiler) await this._applyBoiler(value);
-    }
-
-    _render() {
-      if (!this._hass || !this.shadowRoot) return;
-      const s = this._seasonData();
-      const outside = this._outside();
-      const now = this._liveOutside();
-      const water = this._water();
-      this.shadowRoot.innerHTML = `<style>
-        :host{display:block;color:#fff;font-family:"Hanken Grotesk",Roboto,system-ui,sans-serif}
-        .nav{display:flex;justify-content:center;width:100%;margin:8px 0 26px}
-        .tabs{display:flex;width:100%;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line,rgba(255,255,255,.18));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-        .tabs button{flex:1;height:30px;padding:0 8px;border:0;border-radius:999px;background:none;color:var(--fg-2,rgba(255,255,255,.72));font:inherit;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;cursor:pointer}
-        .tabs button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
-        .rule{margin:10px 0 18px;white-space:normal;font-size:11px;line-height:1.45;color:var(--fg-2,rgba(255,255,255,.8))}
-        .rule b{color:#fff}
-        .s.big{font-size:36px;font-weight:600;letter-spacing:-1.8px;line-height:1;color:#fff;margin:8px 0 0}
-        .waterhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-        .n{font-size:17px;font-weight:600;line-height:1.2;color:var(--fg-2,rgba(255,255,255,.78));text-align:right}
-        .mhead{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
-        .fld{font-size:11px;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;color:var(--fg-3,rgba(255,255,255,.55))}
-        .val{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
-        .srow{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:8px;align-items:center;margin-top:8px}
-        .step{display:grid;place-items:center;width:30px;height:30px;box-sizing:border-box;border-radius:9px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.08);color:var(--fg-2,rgba(255,255,255,.78));font-style:normal;font-size:15px;font-weight:700;cursor:pointer;user-select:none}
-        .step:active{background:rgba(255,255,255,.2)}
-        input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(90deg,#2f7bff 0%,#43a0ff 22%,#f2d24b 50%,#f59b3c 75%,#e53935 100%);outline:none;cursor:pointer;margin:0;box-sizing:border-box}
-        input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:2px 0 8px 2px rgba(0,0,0,.18);cursor:pointer}
-        input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:2px 0 8px 2px rgba(0,0,0,.18);cursor:pointer}
-        .therm{display:grid;grid-template-columns:1fr 80px 80px;gap:4px;align-items:end;margin-top:14px}
-        .therm .tv{display:block}
-        .therm .trow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px}
-        .therm .tv b{display:inline;font-size:20px;font-weight:700;letter-spacing:-.5px;color:#fff;font-variant-numeric:tabular-nums}
-        .therm .now{display:inline;vertical-align:baseline;font-size:11px;font-style:normal;font-weight:600;letter-spacing:.2px;text-transform:none;color:var(--fg-3,rgba(255,255,255,.55));white-space:nowrap}
-        .therm .now b{display:inline;font-size:11px;font-weight:700;letter-spacing:0;color:var(--fg-2,rgba(255,255,255,.72));font-variant-numeric:tabular-nums}
-        .therm button{border:1px solid var(--line,rgba(255,255,255,.14));border-radius:8px;background:rgba(255,255,255,.1);color:#fff;height:64px;cursor:pointer;display:grid;place-items:center}
-        .therm button img{width:18px;transform:rotate(-90deg)}
-        .therm button.down img{transform:rotate(90deg)}
-      </style>
-      <div class="rule" data-rule>${this._rule(s, outside, water)}</div>
-      <div class="nav">
-        <div class="tabs">${SEASONS.map((x) => `<button data-season="${x.key}" class="${x.key === s.key ? 'on' : ''}">${x.label}</button>`).join('')}</div>
-      </div>
-        <div class="waterhead"><div class="s big" data-big>${Math.round(water)}°</div><div class="n">Shower water</div></div>
-        <div class="mhead"><span class="fld">Shower temperature</span><b class="val" data-water-value>${Math.round(water)}°</b></div>
-        <div class="srow"><em class="step" data-water-dn title="Lower">−</em><input type="range" class="water" data-water min="20" max="60" step="1" value="${Math.round(water)}"><em class="step" data-water-up title="Higher">+</em></div>
-        <div class="therm">
-          <span class="tv"><span class="fld">Outside Target temp<em class="now"> – <b data-now>${now.toFixed(1)} °C</b> currently</em></span><span class="trow"><b data-outside-value>${outside.toFixed(1)} °C</b></span></span>
-          <button data-outside-up title="Higher"><img src="${CHEV}" alt=""></button>
-          <button class="down" data-outside-dn title="Lower"><img src="${CHEV}" alt=""></button>
-        </div>`;
-    }
-  }
-  if (!customElements.get('shower-dhw-modal-card')) customElements.define('shower-dhw-modal-card', ShowerDhwModalCard);
-
-  customElements.whenDefined('aether-opaline').then((C) => {
-    const P = C.prototype;
-    if (P.__showerModalInit) return; P.__showerModalInit = true;
-    let overlay = null, selfBack = false, obs = null, tick = null, navStyle = null;
-
-    const close = () => {
-      if (!overlay) return;
-      const card = overlay.querySelector('shower-dhw-modal-card');
-      if (card?._flushWater) card._flushWater();
-      if (card?._applyBoiler) card._applyBoiler(card._water());
-      clearInterval(tick); tick = null;
-      const el = overlay.__host;
-      overlay.remove(); overlay = null;
-      if (navStyle) { navStyle.remove(); navStyle = null; }
-      if (el) {
-        el.classList.remove('hc-shower-open');
-        el.__showerModal = false;
-        if (el.__showerPrevZ !== undefined) { el.style.zIndex = el.__showerPrevZ; delete el.__showerPrevZ; }
-      }
-      if (obs) { obs.disconnect(); obs = null; }
-      if (history.state?.hcShowerModal) { selfBack = true; history.back(); }
-    };
-
-    const open = (el) => {
-      if (overlay || el.__doorModal || el.popup) return;
-      const hass = document.querySelector('home-assistant')?.hass;
-      if (!hass || !el.shadowRoot) return;
-      overlay = document.createElement('div');
-      overlay.className = 'overlay';
-      overlay.__host = el;
-      overlay.innerHTML = `<div class="popup" style="box-sizing:border-box;width:520px;height:440px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);min-width:0;overflow:auto"><h2>Shower water <span class="hb"><button data-close title="Close"><ha-icon icon="mdi:close"></ha-icon></button></span></h2><shower-dhw-modal-card></shower-dhw-modal-card></div>`;
-      const card = overlay.querySelector('shower-dhw-modal-card');
-      card.hass = hass;
-      overlay.addEventListener('shower-close', close);
-      overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest?.('[data-close]')) close(); });
-      navStyle = document.createElement('style');
-      navStyle.textContent = ':host(.hc-shower-open) nav.nav,:host(.hc-shower-open) .bnav{display:none!important}';
-      el.shadowRoot.appendChild(navStyle);
-      el.classList.add('hc-shower-open');
-      el.shadowRoot.appendChild(overlay);
-      el.__showerModal = true;
-      overlay.style.zIndex = '9999';
-      el.__showerPrevZ = el.style.zIndex;
-      el.style.zIndex = '9999';
-      history.pushState({ ...(history.state || {}), hcShowerModal: true }, '');
-      tick = setInterval(() => {
-        const c = overlay?.querySelector('shower-dhw-modal-card');
-        if (c) c.hass = hass;
-      }, 1000);
-      obs = new MutationObserver(() => {
-        if (overlay && !overlay.isConnected) el.shadowRoot.appendChild(overlay);
-        else if (!overlay && obs) { obs.disconnect(); obs = null; }
-      });
-      obs.observe(el.shadowRoot, { childList: true });
-    };
-
-    const origGoPath = P.goPath;
-    P.goPath = function (path) {
-      if (typeof path === 'string' && path === '/shower-dhw' && location.pathname.startsWith('/aether-opaline')) {
-        open(this); return;
-      }
-      return origGoPath.apply(this, arguments);
-    };
-
-    addEventListener('popstate', () => {
-      if (selfBack) { selfBack = false; return; }
-      close();
-    });
-  });
-})();
 
 /* Phones: every card whose entity is active becomes full width and moves first.
  * Aether Opaline builds cards in its own shadow root, so this adds a scoped stylesheet there and
@@ -1108,21 +1005,21 @@ customElements.whenDefined('aether-opaline').then((C) => {
 
   const DASH = '/aether-opaline';
   const CLASS = 'hc-wide-live';
+  const TOP = 'hc-wide-top';
   const ON_STATES = new Set(['on', 'playing', 'open', 'home', 'active']);
   const DOOR = 'binary_sensor.bathroom_door';
-  const HASH2PAGE = { '#/': 'home', '#/bathroom': 'bathroom', '#/living-room': 'living_room', '#/bedroom': 'bedroom', '#/office': 'office' };
   const CSS = `
   @media (max-width:900px) and (not ((orientation:landscape) and (max-height:600px))){
     .strip > .card.${CLASS},
     .strip > .ecard.${CLASS}{grid-column:1 / -1 !important;width:100% !important;min-width:0 !important;max-width:none !important}
     .strip > .ecard.${CLASS} > .card{width:100% !important}
+    .strip > .card.${TOP},
+    .strip > .ecard.${TOP}{order:-1}
   }`;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(CSS);
 
   const seen = new WeakSet();
-  const originalOrder = new WeakMap();
-  const keysByNode = new WeakMap();
   const find = (root, out) => {
     for (const n of root.querySelectorAll('*')) {
       if (n.localName === 'aether-opaline') out.push(n);
@@ -1130,9 +1027,8 @@ customElements.whenDefined('aether-opaline').then((C) => {
     }
     return out;
   };
-  const pageId = (el) => el.page || HASH2PAGE[location.hash] || 'home';
-  const pageEntries = (el) => {
-    try { return el.applyPage(pageId(el), el.pageCards(pageId(el))) || []; } catch { return []; }
+  const pageEntries = (el, page) => {
+    try { return el.applyPage(page, el.pageCards(page)) || []; } catch { return []; }
   };
   const entityIds = (el, hass, key, cfg) => {
     const ids = new Set();
@@ -1171,14 +1067,25 @@ customElements.whenDefined('aether-opaline').then((C) => {
     return cfg.wideMobileInvert ? !result : result;
   };
   const isActive = (el, hass, key) => {
-    const cfg = el.config?.cards?.[key] || {};
+    // home thermostat / weather card: page key "climate"/"weather", settings may sit under the entity id
+    const alias = key === 'climate' || key === 'weather' ? el.config?.home?.[key] : null;
+    const own = el.config?.cards?.[key];
+    const id = alias || key;
+    const cfg = (own?.wideOnMobileWhenOn !== undefined || !alias ? own : el.config?.cards?.[alias]) || {};
     const wide = wideCondition(hass, cfg);
     if (wide === false) return false;
-    const ids = entityIds(el, hass, key, cfg);
+    const ids = entityIds(el, hass, id, cfg);
     if (wide === true) return true;                             // true result overrides the light-card rule
+    if (el.config?.wideActiveAuto === false) return false;      // dashboard setting: only cards set wide by hand
     if (isLightCard(ids)) return false;                         // otherwise lights stay small
     if (ids.includes(DOOR)) return hass.states[DOOR]?.state === 'off';
     return ids.some((id) => ON_STATES.has(hass.states[id]?.state));
+  };
+  // card setting pinWideTop wins over the dashboard setting wideCardsTop
+  const isPinned = (el, key) => {
+    const alias = key === 'climate' || key === 'weather' ? el.config?.home?.[key] : null;
+    const own = el.config?.cards?.[key]?.pinWideTop ?? (alias ? el.config?.cards?.[alias]?.pinWideTop : undefined);
+    return own ?? el.config?.wideCardsTop !== false;
   };
   const cardNodes = (strip) => Array.from(strip.children).filter((n) => n.classList?.contains('card') || n.classList?.contains('ecard'));
 
@@ -1190,34 +1097,20 @@ customElements.whenDefined('aether-opaline').then((C) => {
       const sr = el.shadowRoot;
       if (!sr) continue;
       if (!seen.has(sr)) { seen.add(sr); sr.adoptedStyleSheets = [...sr.adoptedStyleSheets, sheet]; }
-      const entries = pageEntries(el);
       for (const strip of sr.querySelectorAll('.strip')) {
         const current = cardNodes(strip);
-        if (!current.length) continue;
-        let order = (originalOrder.get(strip) || []).filter((n) => strip.contains(n));
-        let mapped = order.length === current.length && order.every((n) => keysByNode.has(n));
-        if (!mapped) {
-          const editing = current.every((n) => n.classList.contains('ecard') && n.dataset.key);
-          if (editing) current.forEach((n) => keysByNode.set(n, n.dataset.key));
-          else if (entries.length === current.length) current.forEach((n, i) => keysByNode.set(n, entries[i].key));
-          else continue;
-          order = current;
-          originalOrder.set(strip, current);
-        }
-        if (current.every((n) => !n.classList.contains(CLASS))) {
-          const byNode = current.map((n) => keysByNode.get(n));
-          if (byNode.every(Boolean)) order = current;
-        }
-        const wide = new Set();
-        for (const card of order) {
-          const key = keysByNode.get(card);
-          const want = !!key && !card.classList.contains('hid') && isActive(el, hass, key);
+        if (!current.length || !strip.dataset.page) continue;
+        const entries = pageEntries(el, strip.dataset.page);   // each strip is matched to its own room
+        let keys;
+        if (current.every((n) => n.classList.contains('ecard') && n.dataset.key)) keys = current.map((n) => n.dataset.key);
+        else if (entries.length === current.length) keys = entries.map((e) => e.key);
+        else continue;
+        current.forEach((card, i) => {
+          const want = !!keys[i] && !card.classList.contains('hid') && isActive(el, hass, keys[i]);
           if (card.classList.contains(CLASS) !== want) card.classList.toggle(CLASS, want);
-          if (want) wide.add(card);
-        }
-        const desired = order.filter((n) => wide.has(n)).concat(order.filter((n) => !wide.has(n)));
-        if (desired.some((n, i) => current[i] !== n)) desired.forEach((n) => strip.appendChild(n));
-        originalOrder.set(strip, order);
+          const top = want && isPinned(el, keys[i]);
+          if (card.classList.contains(TOP) !== top) card.classList.toggle(TOP, top);
+        });
       }
     }
   }, 400);

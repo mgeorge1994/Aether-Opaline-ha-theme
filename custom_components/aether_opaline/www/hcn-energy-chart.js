@@ -32,6 +32,8 @@
     }
     static get observedAttributes() { return ["metric", "kind"]; }
     attributeChangedCallback() { this._build(); }
+    // optional fixed series (total|heating|dhw) via the `series` attribute; otherwise follows the page filter
+    get _pick() { return this.getAttribute("series") || window.hcnEcSel[this._metric] || "total"; }
     get _metric() { return this.getAttribute("metric") || "gas"; }
     get _kind() { return this.getAttribute("kind") || "day"; }
     set hass(h) { const first = !this._hass; this._hass = h; if (this._card) this._card.hass = h; if (first) this._legend(); }
@@ -68,7 +70,7 @@
     // E.ON bills the whole meter, so it is only shown next to the full total (not when only Heating or Hot water is picked)
     _eonOn() {
       const m = METRICS[this._metric], keys = Object.keys(m.series);
-      return this._eon && this._kind === "year" && !!m.eon && (keys.length < 2 || (window.hcnEcSel[this._metric] || "total") === "total");
+      return this._eon && this._kind === "year" && !!m.eon && (keys.length < 2 || this._pick === "total");
     }
 
     // E.ON (billed, monthly) totals per calendar year, from the imported statistics
@@ -93,7 +95,7 @@
 
     _config() {
       const m = METRICS[this._metric], k = KIND[this._kind], keys = Object.keys(m.series);
-      const sel = keys.length > 1 ? (window.hcnEcSel[this._metric] || "total") : keys[0];
+      const sel = keys.length > 1 ? this._pick : keys[0];
       const line = this._mode === "lines";
       let ents;
       if (sel === "total" && keys.length > 1)
@@ -245,7 +247,7 @@
       const el = this.shadowRoot.querySelector(".lgd");
       if (!el) return;
       const m = METRICS[this._metric], keys = Object.keys(m.series);
-      const sel = keys.length > 1 ? (window.hcnEcSel[this._metric] || "total") : keys[0];
+      const sel = keys.length > 1 ? this._pick : keys[0];
       const base = sel === "total" ? "#ffffff" : m.series[sel].color, cols = [base, ...CMP_COLORS];
       const ids = sel === "total" ? keys.map(k => m.series[k].id) : [m.series[sel].id];
       const ns = [0, ...this._backs()], names = this._names(), token = (this._lgTok = (this._lgTok || 0) + 1);
@@ -411,7 +413,7 @@
         if (ey[Y - n]) return true;
       }
       const m = METRICS[this._metric], keys = Object.keys(m.series);
-      const sel = keys.length > 1 ? (window.hcnEcSel[this._metric] || "total") : keys[0];
+      const sel = keys.length > 1 ? this._pick : keys[0];
       const ids = sel === "total" ? keys.map(k => m.series[k].id) : [m.series[sel].id];
       const v = await this._total(n, ids);
       return v != null && Math.abs(v) > 0.0001;
@@ -420,7 +422,7 @@
       const btn = root && root.querySelector(".sgc-dp-prev");
       if (!btn || !this._hass) return;
       const a = this._anchor();
-      const sig = this._kind + "|" + this._metric + "|" + (window.hcnEcSel[this._metric] || "total") + "|" + a.toISOString().slice(0, 10);
+      const sig = this._kind + "|" + this._metric + "|" + this._pick + "|" + a.toISOString().slice(0, 10);
       if (this._pgSig === sig) return;
       this._pgSig = sig;
       const token = (this._pgTok = (this._pgTok || 0) + 1);
@@ -642,7 +644,7 @@
   h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2,rgba(255,255,255,.75))}
   h3 b{font-weight:600;letter-spacing:0;text-transform:none;color:var(--fg-3,rgba(255,255,255,.5));margin-left:8px}
   .host{min-height:150px;display:block} .host>*{display:block}
-  .lgd{display:grid;grid-template-columns:repeat(2,max-content);justify-content:start;justify-items:start;text-align:left;gap:4px 28px;margin-top:6px;font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--fg-2,rgba(255,255,255,.8))}
+  .lgd{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,22%),1fr));justify-items:start;text-align:left;gap:4px 28px;margin-top:6px;font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--fg-2,rgba(255,255,255,.8))}
   h3{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1;pointer-events:none;width:100%}
   h3 .cal{background:rgba(255,255,255,.1);border:0;border-radius:8px;color:#fff;padding:3px 8px;cursor:pointer;font-size:13px}
   .lgd .tg{cursor:pointer;user-select:none;display:flex;align-items:baseline;justify-self:start;min-width:0}

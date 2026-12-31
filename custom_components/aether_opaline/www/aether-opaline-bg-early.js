@@ -105,7 +105,41 @@
     return [lo, hi];
   };
 
+  // ---------- TV: no gradient, no movement ----------
+  // Samsung (Tizen) TV, the Android TV / projector app, or localStorage ha_tv_nav=1 (same rule as tvnav.js; ha_tv_nav=0 turns it off):
+  // two solid colours from the palette, split by one hard diagonal line (about 40 degrees). Painted once, never animated.
+  const IS_TV = (() => {
+    let forced = null;
+    try { forced = localStorage.getItem("ha_tv_nav"); } catch (e) {}
+    const ua = navigator.userAgent || "";
+    const androidTvApp = /Android/i.test(ua) && /HomeAssistant/i.test(ua) && !(navigator.maxTouchPoints > 0);
+    return forced === "1" || (forced !== "0" && (/Tizen|SMART-?TV/i.test(ua) || androidTvApp));
+  })();
+  // 8-step gradient from deep indigo to deep blue, hard-edged bands, about 40 degrees, from the top-left to the bottom-right: [r, g, b, band end in % of the screen's reach along the normal]
+  const TV_BANDS = [[22,19,92,12],[20,21,90,25],[19,22,87,38],[17,24,85,50],[15,26,82,62],[13,28,80,75],[12,29,77,88],[10,31,75,100]];
+  function paintTv(ctx, W, H) {
+    const key = W + "x" + H;
+    if (ctx.canvas._tvKey === key) return;
+    ctx.canvas._tvKey = key;
+    const a = 40 * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a), nx = -dy, ny = dx;      // line direction (rising to the right) and its normal
+    const cx = W / 2, cy = H / 2, half = Math.abs(nx) * W / 2 + Math.abs(ny) * H / 2, R = W + H;
+    let prev = 0;
+    for (const bd of TV_BANDS) {
+      const t0 = -half - 2 + prev * 2 * half, t1 = bd[3] >= 100 ? half + 2 : -half + bd[3] / 100 * 2 * half;
+      ctx.fillStyle = "rgb(" + bd[0] + "," + bd[1] + "," + bd[2] + ")";
+      ctx.beginPath();
+      ctx.moveTo(cx + nx * t0 - dx * R, cy + ny * t0 - dy * R);
+      ctx.lineTo(cx + nx * t0 + dx * R, cy + ny * t0 + dy * R);
+      ctx.lineTo(cx + nx * t1 + dx * R, cy + ny * t1 + dy * R);
+      ctx.lineTo(cx + nx * t1 - dx * R, cy + ny * t1 - dy * R);
+      ctx.closePath();
+      ctx.fill();
+      prev = bd[3] / 100;
+    }
+  }
+
   function paint(ctx, W, H, now) {
+    if (IS_TV) return paintTv(ctx, W, H);
     const pv = pivotAt(now / 1000 / CFG.legSeconds);
     const cx = pv[0] * W, cy = pv[1] * H;
     const aim = Math.atan2(H / 2 - cy, W / 2 - cx);           // from the pivot to the screen centre
@@ -143,8 +177,9 @@
   const targets = new Set();                  // canvases being drawn
   const sizeOf = (c) => {
     const r = c.getBoundingClientRect();
-    const w = Math.max(1, Math.round((r.width || innerWidth) * CFG.renderScale));
-    const h = Math.max(1, Math.round((r.height || innerHeight) * CFG.renderScale));
+    const sc = IS_TV ? Math.min(2, window.devicePixelRatio || 1) : CFG.renderScale;   // TV: full resolution (a hard edge needs it)
+    const w = Math.max(1, Math.round((r.width || innerWidth) * sc));
+    const h = Math.max(1, Math.round((r.height || innerHeight) * sc));
     if (c.width !== w) c.width = w;
     if (c.height !== h) c.height = h;
   };
@@ -255,6 +290,8 @@
     "ha-config-logs": ".toolbar{" + GLASS.blur + "}",
     "tools-statistics": ".table-header{" + GLASS.blur + "}",
     "ha-logbook-renderer": ".floating-date{" + GLASS.blur + "}",
+    // update more-info: sticky footer ("Create manual backup before update" + Install/Skip) over the release notes
+    "more-info-update": ".footer{" + GLASS.sticky + "}",
     "ha-dropdown": ":host{--wa-color-surface-raised:rgba(255,255,255,.14)}#menu" + menu,
     "wa-dropdown": "#menu" + menu,
     "ha-dropdown-item": "#submenu" + menu,
