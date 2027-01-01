@@ -173,7 +173,7 @@ window.__hcModalMenu = window.__hcModalMenu || function (overlay, host, entityId
     .strip{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
     .strip{gap:8px !important}
     /* space between the title / notification line and the cards */
-    .title{padding-bottom:38px !important}
+    .title{padding-bottom:var(--pad) !important}   /* pills to grid = the side margin; --hc-title-b includes it, so it holds for Home and every room */
     .strip>.card{min-width:0 !important;max-width:none !important;width:100% !important;margin:0 !important;grid-column:auto !important;justify-self:stretch !important}
     /* inside a dashboard, the card wrapper forces display:block on Aether Opaline, which beats Aether Opaline's own phone layout (a flex column).
        Without the column the card list is never limited in height, so it cannot scroll. Restore the column. */
@@ -189,7 +189,6 @@ window.__hcModalMenu = window.__hcModalMenu || function (overlay, host, entityId
       padding:var(--hc-title-b, 240px) var(--pad) var(--hc-botpad) !important;
       /* the empty part of the layer lets taps through to the title; the cards themselves take taps and scrolling */
       pointer-events:auto}
-    .scroller.home>.strip{padding-top:calc(var(--hc-title-b, 240px) + 1rem) !important}   /* home: 1rem gap above the grid */
     /* Fades everywhere (the card list and every other page: sensors, energy, settings, ...): content fades out gradually,
        over half a card, under the top pills and above the bottom bar, so nothing sits behind either. */
     :host{--hc-top:calc(66px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
